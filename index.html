@@ -6,7 +6,7 @@
 <!-- Privacy guarantee anyone can check: connect-src 'none' blocks every network request this page could make,
      so press data cannot leave it except as files the wearer saves. The script hash is updated by
      tools/csp_hash.py after every edit of the script (otherwise the browser refuses to run it). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-YNrwKBRnc9NjmvOeKc/PaIf6TgCRtAGGUOTDIVAIDt4='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kyg0jXcknwujjF1XwWrs+UKpUZX/SeLOfRVGjknJ3Tw='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0a0a0a">
 <title>EARLOG — receiver</title>
@@ -90,7 +90,28 @@
   .ev .m { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .ev.live .sym, .ev.live .t { color:var(--hot); }
   .ev .w { grid-column:1 / -1; color:var(--dim); font-size:11px; padding:0 0 1px 138px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:-4px; }
-  #sense[hidden], #senseBox[hidden] { display:none; }
+  #sense[hidden], #senseBox[hidden], #live[hidden] { display:none; }
+  #live { border-bottom:1px solid var(--line); padding:12px 16px 8px; }
+  #live .lv-h { color:var(--dim); font-size:11px; letter-spacing:.16em; margin-bottom:6px; }
+  #live .lv-top { display:flex; gap:16px; align-items:center; }
+  #live .lv-num { font-size:44px; line-height:1; min-width:118px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  #live .lv-num small { font-size:14px; color:var(--dim); }
+  #live .lv-num.hot { color:var(--hot); }
+  #live .lv-side { flex:1; display:flex; flex-direction:column; gap:7px; min-width:0; }
+  #live .lv-bar { position:relative; height:10px; background:var(--track); border-radius:5px; }
+  #live .lv-bar > div { height:100%; background:var(--bar); border-radius:5px; transition:width .2s; }
+  #live .lv-bar > div.hot { background:var(--hot); }
+  #live .lv-bar > i { position:absolute; top:-3px; bottom:-3px; width:2px; background:var(--hot); }
+  #live .lv-sub { color:var(--dim); font-size:11px; }
+  #live .chart { padding:6px 0 0; }
+  #live .lp-h { color:var(--dim); font-size:11px; letter-spacing:.16em; padding:10px 0 2px; }
+  #live .lp { display:grid; grid-template-columns:72px 48px 1fr; gap:2px 8px; padding:7px 0; border-top:1px solid var(--line); align-items:baseline; }
+  #live .lp .sym { font-size:16px; letter-spacing:.15em; }
+  #live .lp .m { color:var(--dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #live .lp .w { grid-column:1 / -1; font-size:12px; }
+  #live .lp .w.wait { color:var(--dim); }
+  #live .lp.first .w { font-size:15px; }
+  #live .lp.first .t, #live .lp.first .sym { color:var(--hot); }
   .tiles b.hot { color:var(--hot); }
   .more { margin:10px 16px; }
   details { border-top:1px solid var(--line); }
@@ -218,6 +239,18 @@
 <input type="file" id="restoreFile" accept=".json,application/json" hidden>
 
 <div class="tiles t4" id="device"></div>
+<div id="live" hidden>
+  <div class="lv-h">LIVE — loudness on the earring now</div>
+  <div class="lv-top">
+    <div class="lv-num" id="lvNum"><span id="lvDb">–</span><small> dB</small></div>
+    <div class="lv-side">
+      <div class="lv-bar"><div id="lvFill" style="width:0"></div><i id="lvLim"></i></div>
+      <div class="lv-sub" id="lvSub">waiting for the first reading</div>
+    </div>
+  </div>
+  <div class="chart" id="lvSpark"></div>
+  <div id="lvPress"></div>
+</div>
 <div class="tiles t3" id="sense" hidden></div>
 <div class="meta" id="devline">no earring connected yet</div>
 
@@ -590,6 +623,70 @@ function addEnv(f) {
 }
 const dbOf = (lvl) => (lvl ? lvl - 120 + noise.cal10 / 10 : null);   // stored byte → calibrated dB
 const hasSensors = () => (info && info.sensors > 0) || env.size > 0;
+// ── LIVE (fw ≥ 1.9): loudness 4× a second while connected, and every press with its witness ──
+const LIVE_S = 120;              // the line shows the last 2 minutes
+let liveBuf = [], livePresses = [], liveTiles = 0;
+const LV_LO = 30, LV_HI = 120;   // bar scale, dB
+function addLive(lvl) {
+  const t = nowS();
+  if (info) { info.lvl = lvl; info.lvlT = t; }
+  if (lvl) liveBuf.push({ t, db: dbOf(lvl) });
+  while (liveBuf.length && liveBuf[0].t < t - LIVE_S) liveBuf.shift();
+  renderLive();
+  if (Date.now() - liveTiles > 2000) { liveTiles = Date.now(); renderSenseTiles(); }
+}
+function liveWitness(seq) {
+  for (const r of env.values()) if (r.k === 'W' && r.log === logId && r.g === seq) return r;
+  return null;
+}
+function renderLive() {
+  const el = $('live');
+  el.hidden = !(rxChar && info && info.sensors);
+  if (el.hidden) return;
+  const lim = noise.warnDb;
+  const last = liveBuf.length ? liveBuf[liveBuf.length - 1] : null;
+  const fresh = last && nowS() - last.t < 3;
+  const db = fresh ? last.db : null;
+  $('lvDb').textContent = db == null ? '–' : Math.round(db);
+  $('lvNum').classList.toggle('hot', db != null && db >= lim);
+  const pos = (v) => Math.max(0, Math.min(100, ((v - LV_LO) / (LV_HI - LV_LO)) * 100));
+  $('lvFill').style.width = (db == null ? 0 : pos(db)) + '%';
+  $('lvFill').classList.toggle('hot', db != null && db >= lim);
+  $('lvLim').style.left = `calc(${pos(lim)}% - 1px)`;
+  if (!(info.sensors & 2)) $('lvSub').textContent = 'no microphone on this earring';
+  else if (!liveBuf.length) $('lvSub').textContent = info.fw && info.fw < '1.9' ? `firmware ${info.fw}: live loudness needs 1.9 — the minute readings still arrive` : 'waiting for the first reading';
+  else {
+    let e = 0, peak = -Infinity;
+    for (const p of liveBuf) { e += Math.pow(10, p.db / 10); if (p.db > peak) peak = p.db; }
+    const leq = 10 * Math.log10(e / liveBuf.length);
+    $('lvSub').textContent = `last ${Math.round(Math.min(LIVE_S, last.t - liveBuf[0].t + 0.25))} s: average ${fmtDb(leq)} · loudest ${fmtDb(peak)} · warning at ${lim} dB`;
+  }
+  // the last two minutes as a line
+  const sp = $('lvSpark');
+  if (liveBuf.length < 2) { sp.innerHTML = ''; }
+  else {
+    const width = W(sp) + 16, height = 64, padL = 26, padR = 4, padT = 4, padB = 4;
+    const t1 = last.t, t0 = t1 - LIVE_S;
+    let lo = Math.min(...liveBuf.map((p) => p.db), lim) - 3, hi = Math.max(...liveBuf.map((p) => p.db), lim) + 3;
+    lo = Math.floor(lo / 10) * 10; hi = Math.ceil(hi / 10) * 10;
+    const X = (t) => padL + ((t - t0) / LIVE_S) * (width - padL - padR), Y = (v) => padT + (1 - (v - lo) / (hi - lo)) * (height - padT - padB);
+    let d = '';
+    liveBuf.forEach((p, i) => { d += `${i && p.t - liveBuf[i - 1].t < 2 ? 'L' : 'M'}${X(p.t).toFixed(1)},${Y(p.db).toFixed(1)}`; });
+    sp.innerHTML = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="loudness, last 2 minutes">` +
+      `<line x1="${padL}" x2="${width - padR}" y1="${Y(lim)}" y2="${Y(lim)}" stroke="var(--hot)" stroke-opacity=".6"/>` +
+      T(padL - 4, Y(hi) + 8, hi, 'end') + T(padL - 4, Y(lo), lo, 'end') +
+      `<path d="${d}" fill="none" stroke="var(--bar)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+  }
+  // every press of this connection, newest first, with its witness when the listen is done
+  const now = nowS();
+  $('lvPress').innerHTML = livePresses.length ? '<div class="lp-h">PRESSES SINCE CONNECTING — witness 2 s after each</div>' +
+    livePresses.slice(-8).reverse().map((p, i) => {
+      const w = liveWitness(p.seq), s = BY_CODE[p.code] || BY_CODE.O;
+      const wt = w ? witText(w) : !(info.sensors & 1) ? '' : now - p.rx < 8 ? 'listening …' : 'no witness for this press';
+      return `<div class="lp${i ? '' : ' first'}"><span class="t">${p.t ? P(p.t).time : '—'}</span><span class="sym">${esc(s.sym)}</span>` +
+        `<span class="m">${esc(meanings[s.sym] || s.name)}</span>${wt ? `<span class="w${w ? '' : ' wait'}">${esc(wt)}</span>` : ''}</div>`;
+    }).join('') : '<div class="lp-h">PRESS THE EARRING — each press shows here with who was around</div>';
+}
 // ── worn / not worn ──
 // Per minute the earring sends motion: bit 3 = moved (the sensor's wake-up detector fired), bits 0-2 =
 // how far gravity turned since the minute before. Active = moved or turned ≥ 5°. A run of at least
@@ -1009,6 +1106,7 @@ function render() {
   const series = SERIES.filter((s) => shown(s.code) && (s.code !== 'O' || hasOther));
 
   renderDevice(all);
+  renderLive();
   renderSenseTiles();
   renderFilters(hasOther);
   renderCal(all);
@@ -1358,7 +1456,12 @@ function colChart(chartId, el, cols, opt = {}) {
   cols.forEach((c, i) => { if (c.v > 0 && (maxI < 0 || c.v > cols[maxI].v)) maxI = i; });
   cols.forEach((c, i) => {
     const x = padL + i * band + (band - bw) / 2, h = ((c.v || 0) / ymax) * plotH;
-    let g = h > 0 ? `<path class="s" d="${colPath(x, base - h, bw, h, 4)}" fill="var(--bar)"/>` : '';
+    // a part of the column (e.g. close devices) in white at the bottom, 2 px apart from the rest in dark grey
+    const split = cols.some((k) => k.v2 != null);
+    const h2 = c.v2 > 0 ? Math.min(h, (c.v2 / ymax) * plotH) : 0;
+    let g = '';
+    if (h > 0 && h - h2 > 2) g += `<path class="s" d="${colPath(x, base - h, bw, h2 ? h - h2 - 2 : h, 4)}" fill="${split ? '#5c5c5c' : 'var(--bar)'}"/>`;
+    if (h2 > 0) g += `<path class="s" d="${colPath(x, base - h2, bw, h2, h - h2 <= 2 ? 4 : 0)}" fill="var(--fg)"/>`;
     if (i === maxI) g += T(x + bw / 2, base - h - 4, opt.fmt ? opt.fmt(c.v) : c.v, 'middle', 'v');
     g += `<rect data-c="${chartId}" data-i="${i}" x="${padL + i * band}" y="${padT}" width="${band}" height="${plotH + padB}" fill="transparent"/>`;
     out += `<g class="col">${g}</g>`;
@@ -1504,17 +1607,29 @@ function renderSensors(R, dated) {
     ['NOBODY CLOSE', nWit ? alone : '–', nWit ? `${Math.round((alone / nWit) * 100)} % of gestures` : ''],
     ['TAGS NEARBY', nWit ? tagged : '–', 'gestures with a tracker'],
   ].map(([l, v, s]) => `<div><span>${l}</span><b>${esc(v)}</b><small>${esc(s)}</small></div>`).join('');
-  $('witTitle').textContent = `WITNESS — devices heard after each gesture, median per ${B.unit.toLowerCase()}`;
-  if (!nWit) { $('witChart').innerHTML = `<div class="empty">no witness in this range${busy ? ` (${busy} listens failed: radio busy)` : ''}</div>`; $('witNote').textContent = ''; TIPS.wit = []; }
+  // one column per press: grey = devices heard, white = of those, close
+  const MAXP = 150;
+  const all = sd.wits, shownW = all.slice(-MAXP);
+  $('witTitle').textContent = `WITNESS — every press: devices heard, of them close (white)` + (all.length > MAXP ? ` · last ${MAXP} of ${all.length}` : '');
+  if (!all.length) { $('witChart').innerHTML = '<div class="empty">no witness in this range</div>'; $('witNote').textContent = ''; TIPS.wit = []; }
   else {
-    const per = Array.from({ length: B.n }, () => []);
-    for (const w of ws) { const i = B.of(w.x); if (per[i]) per[i].push(w); }
-    colChart('wit', $('witChart'), per.map((a, i) => ({
-      v: a.length ? median(a.map((w) => w.n)) : 0, label: B.label(i),
-      rows: a.length ? [{ v: a.length, label: a.length === 1 ? 'gesture witnessed' : 'gestures witnessed' }, { v: median(a.map((w) => w.n)), label: 'median devices heard' },
-        { v: median(a.map((w) => w.near)), label: 'median close' }, { v: Math.max(...a.map((w) => w.n)), label: 'most' },
-        { v: a.reduce((s, w) => s + w.tags, 0), label: 'tracking tags (sum)' }] : [{ v: 0, label: 'no witness' }],
-    })), { ticks: B.ticks, aria: 'devices heard after each gesture' });
+    const evOf = new Map();
+    for (const e of dated) evOf.set(e.first, e);
+    const when = (t) => (R.days === 1 ? P(t).time.slice(0, 5) : `${kShort(P(t).key)} ${P(t).time.slice(0, 5)}`);
+    const nt = Math.min(4, shownW.length), ticks = [];
+    for (let k = 0; k < nt; k++) { const i = nt === 1 ? 0 : Math.round((k * (shownW.length - 1)) / (nt - 1)); ticks.push([i, when(shownW[i].t)]); }
+    colChart('wit', $('witChart'), shownW.map((w) => {
+      const e = w.log === logId ? evOf.get(w.g) : null;
+      const head = `${WDN[kWd(P(w.t).key)]} ${P(w.t).date} ${P(w.t).time}${e ? `  ${e.sym}  ${meanings[e.sym] || BY_CODE[e.code].name}` : ''}`;
+      if (w.flags & 1) return { v: 0, label: head, rows: [{ v: '–', label: 'radio busy, no listen' }] };
+      const rows = [{ v: w.n, label: 'devices heard' }, { v: w.near, label: 'close (≈ 1–2 m)' }];
+      if (w.max > -128 && w.n) rows.push({ v: w.max + ' dBm', label: 'strongest' });
+      for (const [m, n] of makers(w)) rows.push({ v: n, label: m });
+      if (w.tags) rows.push({ v: w.tags, label: w.tags > 1 ? 'tracking tags' : 'tracking tag' });
+      if (w.l) rows.push({ v: fmtDb(dbOf(w.l)), label: 'loudness' });
+      if (w.temp != null) rows.push({ v: fmtC(w.temp), label: 'chip' });
+      return { v: w.n, v2: w.near, label: head, rows };
+    }), { ticks, aria: 'devices heard at each press' });
     const tot = ws.reduce((s, w) => s + w.n, 0) || 1, sum = (k) => ws.reduce((s, w) => s + (w[k] || 0), 0);
     const other = tot - sum('apple') - sum('google') - sum('microsoft') - sum('samsung');
     const pc = (v) => `${Math.round((v / tot) * 100)} %`;
@@ -1697,6 +1812,9 @@ function onLine(line) {
     case 'R': addPress(f, 'backlog'); persistSoon(); scheduleRender(); break;
     case 'P':
       addPress(f, 'live');
+      livePresses.push({ seq: +f[1], t: +f[2], code: f[7] && BY_CODE[f[7]] ? f[7] : 'O', rx: nowS() });
+      if (livePresses.length > 50) livePresses.shift();
+      setTimeout(renderLive, 8500);   // "no witness" if none came
       if (info) info.count = Math.max(info.count, +f[1] + 1);
       persistSoon();
       render();
@@ -1706,8 +1824,9 @@ function onLine(line) {
     case 'Q':
     case 'W':
       addEnv(f);
-      if (envFetching) { envFetching.n++; scheduleRender(); } else render();
+      if (envFetching) { envFetching.n++; scheduleRender(); } else { render(); renderLive(); }
       break;
+    case 'LV': addLive(+f[1]); break;
     case 'ENDE': {
       const asked = envFetching ? envFetching.from : null, n = envFetching ? envFetching.n : 0;
       envFetching = null;
@@ -1796,7 +1915,8 @@ function setConnected(on) {
   $('end').disabled = !on;
   $('all').disabled = !on;
   $('resetAll').disabled = !on;
-  if (!on) { rxChar = null; $('long').disabled = $('gap').disabled = true; envFetching = null; calPending = null; }
+  if (!on) { rxChar = null; $('long').disabled = $('gap').disabled = true; envFetching = null; calPending = null; liveBuf = []; livePresses = []; }
+  renderLive();
   const noiseOk = on && info && (info.sensors & 2);
   $('calRef').disabled = $('calBtn').disabled = $('warnDb').disabled = !noiseOk;
 }
@@ -1825,6 +1945,7 @@ async function connect() {
       if (from > info.envCount) from = 0;               // the earring's sensor log restarted
       await fetchEnv(from);                             // sensor records this phone hasn't got
       if (info.sensors & 2) await send('S');            // a fresh noise reading for the tiles
+      if (info.sensors & 2) await send('L1');           // fw ≥ 1.9: loudness 4× a second while connected
     }
   } catch (e) {
     log('error: ' + e.message);
