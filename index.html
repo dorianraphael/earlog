@@ -3,14 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Privacy guarantee anyone can check: connect-src 'none' blocks every network request this page could make,
+     so press data cannot leave it except as files the wearer saves. The script hash is updated by
+     tools/csp_hash.py after every edit of the script (otherwise the browser refuses to run it). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-YNrwKBRnc9NjmvOeKc/PaIf6TgCRtAGGUOTDIVAIDt4='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0a0a0a">
 <title>EARLOG — receiver</title>
 <style>
   :root {
     --bg:#0a0a0a; --fg:#d6d6d6; --dim:#6a6a6a; --line:#1f1f1f; --hot:#ff3b1f;
-    --grid:#1f1f1f; --axis:#383835; --track:#161616;
-    /* gesture colours: categorical slots 1–5, validated on #0a0a0a; "other" folds to grey */
-    --g-C:#3987e5; --g-CC:#d95926; --g-L:#199e70; --g-CL:#c98500; --g-LC:#d55181; --g-O:#6a6a6a;
+    --grid:#1f1f1f; --axis:#383835; --track:#161616; --bar:#a8a8a8;
+    /* No colour coding: gestures are told apart by their symbol and the name you gave them, nothing else. */
   }
   * { box-sizing:border-box; }
   body { margin:0 auto; max-width:980px; background:var(--bg); color:var(--fg); font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
@@ -39,15 +43,13 @@
   .chips { display:flex; flex-wrap:wrap; gap:6px; }
   .chip { padding:6px 9px; border-color:#2a2a2a; font-size:13px; letter-spacing:.1em; display:flex; align-items:center; gap:6px; }
   .chip.off { color:#3a3a3a; text-decoration:line-through; }
-  .chip.off i { opacity:.25; }
-  i.k { display:inline-block; width:8px; height:8px; border-radius:2px; background:var(--c); flex:none; }
   .gest { border-bottom:1px solid var(--line); }
   .grow { display:grid; grid-template-columns:62px 1fr; gap:4px 10px; padding:9px 16px; border-top:1px solid var(--line); align-items:center; }
   .grow .sym { font-size:18px; letter-spacing:.18em; white-space:nowrap; display:flex; align-items:center; gap:8px; }
   .grow .stat { grid-column:2; display:flex; align-items:center; gap:10px; color:var(--dim); font-size:11px; flex-wrap:wrap; }
   .grow .stat b { color:var(--fg); font-weight:400; font-size:13px; }
   .share { flex:1 1 90px; min-width:70px; height:8px; background:var(--track); border-radius:4px; overflow:hidden; }
-  .share > div { height:100%; border-radius:4px; background:var(--c); }
+  .share > div { height:100%; border-radius:4px; background:var(--bar); }
   input { background:#121212; color:var(--fg); border:1px solid #2a2a2a; padding:7px 8px; font:inherit; width:100%; }
   input[type=number] { width:100px; }
   .chart { padding:4px 8px 6px 8px; min-height:40px; }
@@ -58,9 +60,28 @@
   .legend span { display:flex; align-items:center; gap:6px; }
   .note { padding:4px 16px 10px; color:var(--dim); font-size:11px; }
   .empty { padding:10px 16px; color:var(--dim); font-size:12px; }
-  g.col:hover .s { filter:brightness(1.35); }
+  g.col:hover .s { fill:var(--fg); }
   rect.cell:hover { stroke:var(--fg); stroke-width:1; }
   .day { display:flex; justify-content:space-between; gap:10px; padding:12px 16px 5px; color:var(--dim); font-size:11px; letter-spacing:.08em; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .day[data-k] { cursor:pointer; }
+  .day[data-k]:hover > span:first-child { color:var(--fg); text-decoration:underline; }
+  #cal { padding:6px 16px 14px; border-bottom:1px solid var(--line); }
+  #cal[hidden] { display:none; }
+  #cal .cal-h, #cal .cal-d { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  #cal .cal-h { padding:4px 0 10px; }
+  #cal .cal-h b, #cal .cal-d b { font-weight:400; letter-spacing:.16em; font-size:12px; text-align:center; flex:1; }
+  #cal .cal-h button, #cal .cal-d button { padding:7px 14px; border-color:#2a2a2a; }
+  #cal .cal-g { display:grid; grid-template-columns:repeat(7, 1fr); gap:3px; }
+  #cal .cal-g > span { color:var(--dim); font-size:10px; letter-spacing:.12em; text-align:center; padding:2px 0 4px; }
+  #cal .cal-g button { padding:6px 0 4px; border-color:#1a1a1a; min-height:46px; display:flex; flex-direction:column; align-items:center; gap:2px; font-size:13px; letter-spacing:0; }
+  #cal .cal-g button small { font-size:10px; color:var(--dim); min-height:1.2em; }
+  #cal .cal-g button.has { border-color:#3a3a3a; }
+  #cal .cal-g button.has small { color:var(--fg); }
+  #cal .cal-g button.now { border-color:var(--fg); }
+  #cal .cal-g button.sel { background:var(--fg); color:var(--bg); border-color:var(--fg); }
+  #cal .cal-g button.sel small { color:var(--bg); }
+  #cal .cal-g i { visibility:hidden; }
+  #cal .cal-d { padding-top:12px; }
   .day .dc { display:flex; gap:10px; flex-wrap:wrap; }
   .day .dc span { display:flex; align-items:center; gap:4px; }
   .ev { display:grid; grid-template-columns:78px 52px 1fr auto auto; gap:8px; padding:6px 16px; border-bottom:1px solid var(--line); align-items:center; }
@@ -68,6 +89,9 @@
   .ev .d, .ev .q { color:var(--dim); font-size:11px; white-space:nowrap; }
   .ev .m { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .ev.live .sym, .ev.live .t { color:var(--hot); }
+  .ev .w { grid-column:1 / -1; color:var(--dim); font-size:11px; padding:0 0 1px 138px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:-4px; }
+  #sense[hidden], #senseBox[hidden] { display:none; }
+  .tiles b.hot { color:var(--hot); }
   .more { margin:10px 16px; }
   details { border-top:1px solid var(--line); }
   summary { padding:12px 16px; cursor:pointer; color:var(--dim); font-size:11px; letter-spacing:.16em; }
@@ -78,7 +102,6 @@
   #tip { position:fixed; z-index:20; display:none; pointer-events:none; background:#141414; border:1px solid #2e2e2e; padding:8px 10px; font-size:12px; min-width:120px; max-width:260px; }
   #tip .th { color:var(--dim); font-size:11px; margin-bottom:4px; }
   #tip .tr { display:flex; align-items:center; gap:8px; }
-  #tip .tr i { display:inline-block; width:10px; height:2px; background:var(--c); flex:none; }
   #tip .tr b { font-weight:600; min-width:24px; text-align:right; }
   #tip .tr span { color:var(--dim); }
   #dataBox { border-bottom:1px solid var(--line); background:#0f0f0f; }
@@ -96,6 +119,30 @@
   #csvbox .cb-h, #csvbox .cb-n { color:var(--dim); font-size:11px; letter-spacing:.08em; }
   #csvbox textarea { width:100%; height:45vh; background:#0a0a0a; color:var(--fg); border:1px solid #2a2a2a; font:11px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; padding:8px; }
   #csvbox .cb-b { display:flex; gap:8px; }
+  #lock { position:fixed; inset:0; z-index:40; background:var(--bg); display:flex; justify-content:center; align-items:flex-start; padding:10vh 16px 24px; overflow:auto; }
+  #lock[hidden], #lock [hidden] { display:none !important; }
+  #lock .lk-in { width:100%; max-width:440px; display:flex; flex-direction:column; gap:12px; }
+  #lock .lk-h { font-size:15px; letter-spacing:.22em; font-weight:600; }
+  #lock .lk-t { color:var(--dim); font-size:12px; }
+  #lock .lk-e { color:var(--hot); font-size:12px; min-height:1.4em; }
+  #lock label { color:var(--dim); font-size:12px; display:flex; gap:8px; align-items:center; }
+  #lock input[type=checkbox] { width:auto; }
+  #lock #forgotBox { border-top:1px solid var(--line); padding-top:14px; display:flex; flex-direction:column; gap:10px; align-items:flex-start; }
+  #lock .lk-terms { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  #lock .lk-terms button { padding:6px 10px; font-size:11px; flex:none; }
+  #terms { position:fixed; inset:0; z-index:50; background:var(--bg); overflow:auto; padding:8vh 16px 32px; display:flex; justify-content:center; align-items:flex-start; }
+  #terms[hidden] { display:none; }
+  #terms .tm-in { width:100%; max-width:560px; }
+  #terms .tm-h { font-size:15px; letter-spacing:.22em; font-weight:600; }
+  #terms .tm-s { color:var(--dim); font-size:11px; letter-spacing:.08em; margin:4px 0 18px; }
+  #terms p { margin:0 0 14px; font-size:13px; }
+  #terms ol { margin:0 0 16px; padding-left:24px; font-size:13px; }
+  #terms li { margin-bottom:11px; padding-left:2px; }
+  #terms li b { font-weight:600; letter-spacing:.08em; }
+  #terms li.serious { color:var(--hot); }
+  .priv { color:var(--dim); font-size:11px; line-height:1.6; }
+  .priv b { color:var(--fg); font-weight:400; }
+  .reset .rnote input { margin-top:6px; }
   @media (max-width:420px) {
     .tiles.t4 { grid-template-columns:repeat(2,1fr); }
     .tiles.t4 div:nth-child(2n) { border-right:none; }
@@ -103,6 +150,7 @@
     .ev { grid-template-columns:70px 46px 1fr auto; padding:6px 12px 6px 16px; }
     .ev .t { font-size:13px; }
     .ev .q { display:none; }
+    .ev .w { padding-left:0; white-space:normal; }
   }
 </style>
 </head>
@@ -116,12 +164,38 @@
   <button id="connect" class="hot">CONNECT</button>
   <button id="all" disabled>FETCH ALL</button>
   <button id="end" disabled>END SESSION</button>
+  <button id="backup" disabled>BACKUP</button>
   <button id="export" disabled>EXPORT CSV</button>
   <button id="raw" disabled>RAW CSV</button>
-  <button id="resetBtn">RESET</button>
+  <button id="senseCsv" disabled hidden>SENSOR CSV</button>
+  <button id="resetBtn">DATA</button>
+  <button id="lockBtn" disabled>LOCK</button>
 </div>
 <div id="dataBox" hidden>
   <div class="reset">
+    <div class="rhead">PRIVATE STORAGE</div>
+    <div class="priv">
+      Your presses live in three places, all in your hands:<br>
+      <b>1 · the earring</b> — keeps every gesture; a backup or CSV export marks them saved.<br>
+      <b>2 · this phone</b> — encrypted with your passphrase (AES-256-GCM). Without it nobody can read the log, AUSGANG
+      included. There is no recovery.<br>
+      <b>3 · backup files you keep</b> — encrypted the same way. Save them in Files, iCloud Drive or on a computer.<br>
+      This page cannot send anything over the internet: its security policy blocks every network request.
+      CSV exports are plain text — treat them like a diary.<br>
+      <b>Sensor earrings</b> also keep, the same way: per minute the chip temperature, one loudness number (never
+      sound) and whether it moved — from which the page works out when you wore it — and after each gesture how
+      many Bluetooth devices were around, counted by maker (never an address, a name or what they sent).
+    </div>
+    <div class="rrow">
+      <button id="termsBtn">TERMS</button>
+      <span class="rnote">The terms you accepted. Short, satirical, serious only where it has to be.</span>
+    </div>
+    <div class="rrow">
+      <button id="restore" disabled>RESTORE BACKUP</button>
+      <span class="rnote">Adds the presses from a backup file to this phone. Nothing here is overwritten or removed.
+        A backup made on another phone or with an older passphrase needs that passphrase:
+        <input id="bpw" type="password" autocomplete="off" placeholder="passphrase of that backup — only if different"></span>
+    </div>
     <div class="rhead">RESET — each button needs a second tap within 4 s</div>
     <div class="rrow">
       <button id="clearPhone">CLEAR PHONE DATA</button>
@@ -134,18 +208,26 @@
         export before.</span>
     </div>
     <label><input type="checkbox" id="forgetMeanings"> also forget the gesture meanings</label>
+    <div class="rrow">
+      <button id="forgetAll">FORGET PASSPHRASE</button>
+      <span class="rnote">Deletes everything EARLOG keeps on this phone, the passphrase included, and starts over. Back up
+        first; the earring keeps its own copy.</span>
+    </div>
   </div>
 </div>
+<input type="file" id="restoreFile" accept=".json,application/json" hidden>
 
 <div class="tiles t4" id="device"></div>
+<div class="tiles t3" id="sense" hidden></div>
 <div class="meta" id="devline">no earring connected yet</div>
 
 <div class="filters">
   <div class="seg" id="range">
-    <button data-r="today">TODAY</button><button data-r="7">7 D</button><button data-r="30">30 D</button><button data-r="all">ALL</button>
+    <button data-r="today">TODAY</button><button data-r="7">7 D</button><button data-r="30">30 D</button><button data-r="all">ALL</button><button data-r="day">CALENDAR</button>
   </div>
   <div class="chips" id="chips"></div>
 </div>
+<div id="cal" hidden></div>
 
 <h2>OVERVIEW</h2>
 <div class="tiles t3" id="overview"></div>
@@ -166,6 +248,22 @@
 <div class="chart" id="hold"></div>
 <div class="note" id="holdNote"></div>
 
+<div id="senseBox" hidden>
+  <h2 id="witTitle">WITNESS — Bluetooth devices heard after each gesture</h2>
+  <div class="tiles t3" id="witTiles"></div>
+  <div class="chart" id="witChart"></div>
+  <div class="note" id="witNote"></div>
+  <h2 id="wornTitle">WORN</h2>
+  <div class="chart" id="worn"></div>
+  <div class="note" id="wornNote"></div>
+  <h2 id="noiseTitle">NOISE</h2>
+  <div class="chart" id="noise"></div>
+  <div class="note" id="noiseNote"></div>
+  <h2 id="tempTitle">CHIP TEMPERATURE</h2>
+  <div class="chart" id="temp"></div>
+  <div class="note" id="tempNote"></div>
+</div>
+
 <h2>BATTERY — read at each connection</h2>
 <div class="chart" id="batt"></div>
 
@@ -179,8 +277,78 @@
     <label>max pause inside a gesture (ms, 150–1500)<input id="gap" type="number" min="150" max="1500" step="10" disabled></label>
   </div>
 </details>
+<details id="noiseBox" hidden>
+  <summary>SENSORS — noise calibration, warning level, when "not worn" starts</summary>
+  <div class="settings">
+    <label>a dB meter next to the earring reads (dB)<input id="calRef" type="number" min="40" max="130" step="0.5" disabled></label>
+    <label>&nbsp;<button id="calBtn" disabled>MEASURE + SET</button></label>
+    <label>LED warning at (dB, 60–120)<input id="warnDb" type="number" min="60" max="120" step="1" disabled></label>
+    <label>not worn after this many still minutes (page only)<input id="idleMin" type="number" min="3" max="120" step="1"></label>
+  </div>
+  <div class="note" id="calNote">Hold the earring next to the phone running a dB meter app (A-weighted, slow). Play
+    something steady and loud — music at 75–90 dB works best. Type what the app shows, press MEASURE + SET. The new
+    offset applies to every reading already stored, too.<br>
+    Not worn: the motion sensor saw no movement for that many minutes in a row. Changing it here redraws the whole
+    history; the earring itself uses its own setting (IDLE_MIN) only to keep the LED quiet when it lies on a table.</div>
+</details>
 <div id="log"></div>
 <div id="tip"></div>
+
+<div id="lock" hidden>
+  <form class="lk-in" id="lockForm">
+    <div class="lk-h" id="lkTitle">EARLOG</div>
+    <div class="lk-t" id="lkText"></div>
+    <input id="pw1" type="password" autocomplete="current-password" placeholder="passphrase">
+    <input id="pw2" type="password" autocomplete="new-password" placeholder="repeat the passphrase" hidden>
+    <div class="lk-terms" id="termsRow">
+      <label><input type="checkbox" id="termsOk"> I accept the TERMS OF SURRENDER</label>
+      <button type="button" id="termsLink">READ</button>
+    </div>
+    <label id="rememberRow"><input type="checkbox" id="remember"> keep unlocked on this phone</label>
+    <div class="lk-t" id="rememberNote">Off: passphrase at every visit. On: anyone who can open this browser on your
+      phone can read the log. LOCK switches it off again.</div>
+    <button class="hot" id="unlockBtn" type="submit">UNLOCK</button>
+    <div class="lk-e" id="lkErr"></div>
+    <div id="forgotBox" class="lk-t">
+      <span>Forgot it? The log on this phone cannot be opened without it. Starting over deletes it here; the earring
+        and your backups keep their copies (backups still need the old passphrase).</span>
+      <button id="forgetLock" type="button">DELETE PHONE DATA AND START OVER</button>
+    </div>
+  </form>
+</div>
+
+<div id="terms" hidden role="dialog" aria-labelledby="termsTitle">
+  <div class="tm-in">
+    <div class="tm-h" id="termsTitle">TERMS OF SURRENDER</div>
+    <div class="tm-s">EARLOG · AUSGANG · version 1 · 03.12.2026</div>
+    <p>You press. It remembers. That is the whole agreement.</p>
+    <ol>
+      <li><b>WE HARVEST NOTHING.</b> Nothing you press is sent to us or to anyone. No account, no cloud, no analytics,
+        no "anonymised insights". This page is forbidden by its own code from talking to the internet — check the
+        source. We built a surveillance device and left out the surveillance. Our investors would be furious, if we
+        had any.</li>
+      <li><b>EVERY PRESS IS YOURS.</b> The log lives on the earring, on your phone under your passphrase, and in
+        backups you choose to keep. Lose the passphrase and the log is gone. We cannot recover it. We cannot even
+        pretend to.</li>
+      <li><b>ALL RESPONSIBILITY IS YOURS.</b> What you press, when, why, what you decided it means, who watched you do
+        it, and what the record says about you in the wrong hands. Your own hands included.</li>
+      <li><b>IT IS AN ARTWORK THAT HAPPENS TO WORK.</b> Not a medical device, alarm, safety tool, lie detector or
+        alibi. Counts can be wrong, clocks drift, presses get lost. So does memory.</li>
+      <li><b>YOUR PHONE, YOUR PROBLEM.</b> Whoever holds your unlocked phone, your passphrase or a backup holds your
+        log. Some call that intimacy.</li>
+      <li><b>NOT WATERPROOF.</b> Sweat is tolerated. Showers, pools and the sea are not.</li>
+      <li class="serious"><b>BUTTON BATTERY — NO IRONY HERE.</b> The earring holds a lithium coin cell. Swallowed, it
+        can cause severe or fatal internal burns within 2 hours. Keep the earring and spare cells away from children
+        and animals. If a cell may have been swallowed or put inside any part of the body, go to an emergency
+        department immediately.</li>
+      <li><b>THESE TERMS MAY CHANGE.</b> We cannot tell you; we do not know who you are. The page will ask again.</li>
+      <li><b>THE LAW WINS.</b> Where the law does not let responsibility be shifted to you — product safety, defects,
+        your rights as a consumer — it is not shifted. This clause was written without irony.</li>
+    </ol>
+    <p>Pressing on means you accept.</p>
+    <button class="hot" id="termsClose" type="button">CLOSE</button>
+  </div>
+</div>
 
 <script>
 'use strict';
@@ -190,7 +358,7 @@ const TX  = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';   // earring notifies here
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-// Gestures, in fixed order. Colour follows the gesture, never its rank.
+// Gestures, in fixed order. No colours: a gesture is its symbol and the meaning the wearer gives it.
 const SERIES = [
   { code: 'C',  sym: '•',  name: 'click' },
   { code: 'CC', sym: '••', name: 'double click' },
@@ -199,25 +367,426 @@ const SERIES = [
   { code: 'LC', sym: '—•', name: 'long, then click' },
   { code: 'O',  sym: '✕',  name: 'other' },
 ];
-const CSS = getComputedStyle(document.documentElement);
-for (const s of SERIES) s.color = CSS.getPropertyValue('--g-' + s.code).trim();
 const BY_CODE = Object.fromEntries(SERIES.map((s) => [s.code, s]));
 const CODE_OF_SYM = Object.fromEntries(SERIES.filter((s) => s.code !== 'O').map((s) => [s.sym, s.code]));
-const SEQ = ['#104281', '#1c5cab', '#2a78d6', '#5598e7', '#86b6ef', '#b7d3f6'];   // blue ramp, dark → light = few → many
+const SEQ = ['#262626', '#3a3a3a', '#545454', '#727272', '#9a9a9a', '#cfcfcf'];   // grey ramp, dark → light = few → many
+const gName = (s) => meanings[s.sym] || s.name;   // the wearer's meaning if given, else the gesture's name
 
-// ── persistence (best effort) ───────────────────────────────────
+// ── preferences (nothing personal: timing, view, which log is open) ──
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} },
 };
 const settings = Object.assign({ gap: 400, long: 500 }, store.get('earlog-settings', {}));
-const view = Object.assign({ range: '7', off: [] }, store.get('earlog-view', {}));
-let meanings = store.get('earlog-meanings', {});
+const view = Object.assign({ range: '7', off: [], day: null, month: null }, store.get('earlog-view', {}));
 let logId = store.get('earlog-last-logid', null);
-let presses = new Map(logId ? store.get('earlog-presses-' + logId, []).map((p) => [p.seq, p]) : []);
-let conns = store.get('earlog-connections', []);   // {t, name, mv, count, saved, ignored, power, fw}
+// Personal data. Filled from the encrypted vault after UNLOCK, emptied again by LOCK.
+let meanings = {};
+let presses = emptyMap();
+let conns = [];   // {t, name, mv, count, saved, ignored, power, fw}
+// Sensor records (fw ≥ 1.7, XIAO MG24 Sense), every earring and log together, keyed "<env id>:<seq>".
+//   Q  quarter hour: {k, id, seq, t, q, slot, temp °C, warn, l: [15 loudness bytes]}
+//   W  witness:      {k, id, seq, t, q, log, g, temp, n, near, max, apple, google, microsoft, samsung, named, tags, l, flags}
+// Stored encrypted per month ("env-YYYY-MM", by local date) so a save rewrites one month, not the year.
+let env = new Map(), envMonths = new Map();
+const envDirty = new Set();
+// Loudness is stored raw (dBFS + 120); this calibration turns it into dB, for old readings as well.
+const noise = Object.assign({ cal10: 1276, warnDb: 85 }, store.get('earlog-noise', {}));
+const wearCfg = Object.assign({ idle: 10 }, store.get('earlog-wear', {}));
+let envVer = 0;   // bumps on every change of the sensor records (wear states are worked out again)
 
 let device = null, rxChar = null, textBuf = '', info = null, showRows = 300;
+
+// ── private storage ──────────────────────────────────────────────
+// Everything personal (presses, battery history, gesture meanings) sits in this browser's IndexedDB,
+// encrypted with AES-256-GCM. The key is derived from the wearer's passphrase (PBKDF2-SHA-256, 600 000
+// rounds) and lives only in memory, or with "keep unlocked" as a non-extractable key in this browser.
+// The passphrase itself is never stored. Nothing is sent anywhere: the Content-Security-Policy in the
+// page head blocks every network request.
+const KDF_ITER = 600000;
+const TE = new TextEncoder(), TD = new TextDecoder();
+let KEY = null, META = null;
+
+const idb = {
+  db: null,
+  open() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open('earlog', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('kv');
+      r.onsuccess = () => { idb.db = r.result; res(); };
+      r.onerror = () => rej(r.error || new Error('cannot open storage'));
+      r.onblocked = () => rej(new Error('storage is held by another EARLOG tab — close it'));
+    });
+  },
+  run(mode, fn) {
+    return new Promise((res, rej) => {
+      const tx = idb.db.transaction('kv', mode);
+      const r = fn(tx.objectStore('kv'));
+      tx.oncomplete = () => res(r ? r.result : undefined);
+      tx.onerror = tx.onabort = () => rej(tx.error || new Error('storage error'));
+    });
+  },
+  get: (k) => idb.run('readonly', (s) => s.get(k)),
+  put: (k, v) => idb.run('readwrite', (s) => s.put(v, k)),
+  del: (k) => idb.run('readwrite', (s) => s.delete(k)),
+  keys: () => idb.run('readonly', (s) => s.getAllKeys()),
+  clear: () => idb.run('readwrite', (s) => s.clear()),
+};
+
+async function deriveKey(pass, salt, iterations) {
+  const base = await crypto.subtle.importKey('raw', TE.encode(pass.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, base,
+    { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+// The record's name goes in as additional data, so one sealed record cannot be swapped for another.
+async function seal(value, key, label) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: TE.encode(label) }, key,
+    TE.encode(JSON.stringify(value)));
+  return { iv, ct: new Uint8Array(ct) };
+}
+async function unseal(box, key, label) {
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: box.iv, additionalData: TE.encode(label) }, key, box.ct);
+  return JSON.parse(TD.decode(pt));
+}
+const vault = {
+  async get(k, d) { const box = await idb.get('x:' + k); return box ? unseal(box, KEY, k) : d; },
+  async set(k, v) { await idb.put('x:' + k, await seal(v, KEY, k)); },
+  del: (k) => idb.del('x:' + k),
+  async names(prefix) {
+    return (await idb.keys()).filter((k) => typeof k === 'string' && k.startsWith('x:' + prefix)).map((k) => k.slice(2));
+  },
+};
+const sameBytes = (a, b) => a && b && a.length === b.length && a.every((v, i) => v === b[i]);
+const b64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+// One earring log at a time is on screen. Its stored rows are decrypted in the background and merged
+// under anything that arrives meanwhile; writes wait for that (map.ready), so nothing gets overwritten.
+function emptyMap() { const m = new Map(); m.ready = Promise.resolve(); return m; }
+function openLog(id) {
+  const m = new Map();
+  m.ready = id && KEY
+    ? vault.get('presses-' + id, []).then((rows) => { for (const p of rows) if (!m.has(p.seq)) m.set(p.seq, p); })
+      .catch((e) => { m.broken = true; log('could not read the stored log: ' + e.message); })
+    : Promise.resolve();
+  m.ready.then(() => scheduleRender());
+  return m;
+}
+
+// Writes run one after another; a burst of presses becomes one write per record.
+let writeChain = Promise.resolve(), flushT = null;
+const dirty = new Set();
+function saveSoon(what) {   // 'presses' | 'connections' | 'meanings' | 'env'
+  if (!KEY) return;
+  dirty.add(what);
+  clearTimeout(flushT);
+  flushT = setTimeout(flush, 300);
+}
+function flush() {
+  clearTimeout(flushT);
+  if (!dirty.size || !KEY) { dirty.clear(); return writeChain; }
+  const todo = new Set(dirty);
+  dirty.clear();
+  const id = logId, map = presses;
+  const months = todo.has('env') ? [...envDirty].map((m) => [m, [...(envMonths.get(m) || new Map()).values()]]) : [];
+  envDirty.clear();
+  writeChain = writeChain.then(async () => {
+    if (todo.has('presses') && id) { await map.ready; if (!map.broken) await vault.set('presses-' + id, [...map.values()]); }
+    if (todo.has('connections')) await vault.set('connections', conns);
+    if (todo.has('meanings')) await vault.set('meanings', meanings);
+    for (const [m, rows] of months) await vault.set('env-' + m, rows);
+  }).catch((e) => log('could not save on this phone: ' + e.message));
+  return writeChain;
+}
+
+// Merge a bundle {logs: {id: rows}, conns, meanings, lastLogId} into the vault. Adds, never removes.
+async function mergeIn(b) {   // returns presses added; sensor records added in mergeIn.env
+  let added = 0;
+  mergeIn.env = 0;
+  for (const [id, rows] of Object.entries(b.logs || {})) {
+    if (!Array.isArray(rows)) continue;
+    const cur = new Map((await vault.get('presses-' + id, [])).map((p) => [p.seq, p]));
+    const before = cur.size;
+    for (const p of rows) if (p && Number.isFinite(p.seq) && !cur.has(p.seq)) cur.set(p.seq, p);
+    added += cur.size - before;
+    if (cur.size !== before) await vault.set('presses-' + id, [...cur.values()]);
+  }
+  if (Array.isArray(b.conns) && b.conns.length) {
+    const have = await vault.get('connections', []);
+    const seen = new Set(have.map((c) => c.t + '|' + c.name));
+    for (const c of b.conns) if (c && !seen.has(c.t + '|' + c.name)) { have.push(c); seen.add(c.t + '|' + c.name); }
+    have.sort((x, y) => x.t - y.t);
+    await vault.set('connections', have.slice(-1000));
+  }
+  if (b.meanings && typeof b.meanings === 'object') {
+    const have = await vault.get('meanings', {});
+    let changed = false;
+    for (const [k, v] of Object.entries(b.meanings)) if (v && !have[k]) { have[k] = v; changed = true; }
+    if (changed) await vault.set('meanings', have);
+  }
+  if (Array.isArray(b.env) && b.env.length) {
+    const byM = new Map();
+    for (const r of b.env) {
+      if (!r || (r.k !== 'Q' && r.k !== 'W') || !Number.isFinite(r.seq) || r.id == null) continue;
+      const m = monthOf(r.t);
+      if (!byM.has(m)) byM.set(m, []);
+      byM.get(m).push(r);
+    }
+    for (const [m, rows] of byM) {
+      const cur = new Map((await vault.get('env-' + m, [])).map((r) => [envKey(r), r]));
+      const before = cur.size;
+      for (const r of rows) if (!cur.has(envKey(r))) cur.set(envKey(r), r);
+      mergeIn.env += cur.size - before;
+      if (cur.size !== before) await vault.set('env-' + m, [...cur.values()]);
+    }
+  }
+  if (!logId && b.lastLogId) { logId = b.lastLogId; store.set('earlog-last-logid', logId); }
+  return added;
+}
+async function reloadFromVault() {
+  meanings = await vault.get('meanings', {});
+  conns = await vault.get('connections', []);
+  presses = openLog(logId);
+  env = new Map();
+  envMonths = new Map();
+  for (const name of await vault.names('env-')) {
+    try { for (const r of await vault.get(name, [])) putEnv(r, false); } catch (e) { log(`could not read ${name}: ${e.message}`); }
+  }
+  await presses.ready;
+}
+// ── sensor records ───────────────────────────────────────────────
+const envKey = (r) => r.id + ':' + r.seq;
+function monthOf(t) { return t ? P(t).key.slice(0, 7) : '0000-00'; }
+function putEnv(r, save = true) {
+  const k = envKey(r), m = monthOf(r.t);
+  const old = env.get(k);
+  if (old && monthOf(old.t) !== m && envMonths.has(monthOf(old.t))) {   // re-sent with a better time
+    envMonths.get(monthOf(old.t)).delete(k);
+    envDirty.add(monthOf(old.t));
+  }
+  env.set(k, r);
+  envVer++;
+  if (!envMonths.has(m)) envMonths.set(m, new Map());
+  envMonths.get(m).set(k, r);
+  if (save) { envDirty.add(m); saveSoon('env'); }
+}
+const t10 = (s) => (s === '' || s == null ? null : +s / 10);
+// Q,seq,utc,q,slot_s,temp×10,warnings,l0/…/l14   W,seq,utc,q,gesture_seq,temp×10,devices,close,dBm,apple,google,microsoft,samsung,named,tags,loudness,flags
+function addEnv(f) {
+  if (!info || info.envId == null) return;
+  const base = { id: info.envId, seq: +f[1], t: +f[2], q: f[3] };
+  if (f[0] === 'Q') {
+    const list = (s, fn) => (s ? String(s).split('/').map(fn) : null);
+    putEnv(Object.assign(base, { k: 'Q', slot: +f[4] || 60, temp: t10(f[5]), warn: +f[6] || 0,
+      l: list(f[7], (x) => +x || 0) || [],
+      m: list(f[8], (x) => (x === '' ? null : +x)),        // fw ≥ 1.8: motion per minute
+      c: list(f[9], (x) => (x === '' ? null : +x / 10)) })); // fw ≥ 1.8: °C per minute
+  } else {
+    putEnv(Object.assign(base, { k: 'W', log: logId, g: +f[4], temp: t10(f[5]), n: +f[6], near: +f[7], max: +f[8],
+      apple: +f[9], google: +f[10], microsoft: +f[11], samsung: +f[12], named: +f[13], tags: +f[14], l: +f[15], flags: +f[16] }));
+  }
+}
+const dbOf = (lvl) => (lvl ? lvl - 120 + noise.cal10 / 10 : null);   // stored byte → calibrated dB
+const hasSensors = () => (info && info.sensors > 0) || env.size > 0;
+// ── worn / not worn ──
+// Per minute the earring sends motion: bit 3 = moved (the sensor's wake-up detector fired), bits 0-2 =
+// how far gravity turned since the minute before. Active = moved or turned ≥ 5°. A run of at least
+// wearCfg.idle inactive minutes in a row is "not worn", the whole run, back to its first minute.
+// Minutes without motion data, or a gap in the records, end a run: unknown, not "not worn".
+const isActive = (m) => (m & 8) > 0 || (m & 7) >= 2;
+const wearOf = new WeakMap();   // Q row → [15 × 1 worn / 0 not worn / null unknown]; never stored
+function wearStates() {
+  const key = envVer + ':' + wearCfg.idle;
+  if (wearStates.key === key) return;
+  wearStates.key = key;
+  const qs = [...env.values()].filter((r) => r.k === 'Q' && r.t && r.m).sort((a, b) => a.t - b.t);
+  let run = [], lastT = null;
+  const close = () => { const off = run.length >= wearCfg.idle; for (const [w, i] of run) w[i] = off ? 0 : 1; run = []; };
+  for (const r of qs) {
+    const w = new Array(15).fill(null);
+    wearOf.set(r, w);
+    for (let i = 0; i < 15; i++) {
+      const t = r.t + (i + 1) * r.slot;
+      if (lastT != null && t - lastT > 1.5 * r.slot) close();
+      lastT = t;
+      const m = r.m[i];
+      if (m == null) { close(); lastT = null; continue; }
+      if (isActive(m)) { close(); w[i] = 1; } else run.push([w, i]);
+    }
+  }
+  close();   // the run going on now: off once it is long enough
+}
+const wornAt = (r, i) => { const w = wearOf.get(r); return w ? w[i] : null; };
+const hm = (min) => (min >= 60 ? `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, '0')} min` : `${Math.round(min)} min`);
+// LEX,8h-style daily figure: the readings' sound energy, each standing for its slot, spread over 8 h
+function lex8(rs) {
+  if (!rs.length) return null;
+  let e = 0;
+  for (const r of rs) e += r.slot * Math.pow(10, r.db / 10);
+  return 10 * Math.log10(e / 28800);
+}
+function setNoise(cal10, warnDb) {
+  if (!(cal10 >= 800 && cal10 <= 1800 && warnDb >= 60 && warnDb <= 120)) return;
+  noise.cal10 = cal10;
+  noise.warnDb = warnDb;
+  store.set('earlog-noise', noise);
+  if (document.activeElement !== $('warnDb')) $('warnDb').value = warnDb;
+}
+// Earlier versions of this page kept everything as plain text in localStorage. Move it in, then delete it.
+async function migratePlain() {
+  let ls;
+  try { ls = localStorage; } catch (e) { return null; }
+  const b = { logs: {} }, gone = [];
+  for (let i = 0; i < ls.length; i++) {
+    const k = ls.key(i);
+    if (k && k.startsWith('earlog-presses-')) { b.logs[k.slice(15)] = store.get(k, []); gone.push(k); }
+  }
+  if (ls.getItem('earlog-connections') !== null) { b.conns = store.get('earlog-connections', []); gone.push('earlog-connections'); }
+  if (ls.getItem('earlog-meanings') !== null) { b.meanings = store.get('earlog-meanings', {}); gone.push('earlog-meanings'); }
+  if (!gone.length) return null;
+  const n = await mergeIn(b);
+  gone.forEach((k) => store.del(k));
+  return n;
+}
+
+// ── terms: accepted once per version, readable any time under DATA ──
+const TERMS_V = 1;
+const termsAccepted = () => (store.get('earlog-terms', null) || {}).v === TERMS_V;
+function showTerms() { $('terms').hidden = false; $('terms').scrollTop = 0; $('termsClose').focus({ preventScroll: true }); }
+function hideTerms() { $('terms').hidden = true; }
+
+// ── lock screen ──────────────────────────────────────────────────
+let lockMode = null;   // 'setup' | 'unlock' | 'error'
+function showLock(mode, msg) {
+  lockMode = mode;
+  const setup = mode === 'setup', err = mode === 'error';
+  $('lkTitle').textContent = setup ? 'EARLOG / SET A PASSPHRASE' : err ? 'EARLOG / CANNOT STORE HERE' : 'EARLOG / LOCKED';
+  $('lkText').textContent = setup
+    ? 'Your presses are kept only on the earring and on this phone, encrypted with this passphrase. Nobody else can ' +
+      'read them, AUSGANG included. There is no recovery: lose the passphrase and the log on this phone is gone (the ' +
+      'earring still holds its copy). Use four or more unrelated words.'
+    : err ? msg : 'Enter your passphrase to open the log on this phone.';
+  for (const id of ['pw1', 'rememberRow', 'rememberNote', 'unlockBtn']) $(id).hidden = err;
+  $('pw2').hidden = !setup;
+  $('pw1').autocomplete = setup ? 'new-password' : 'current-password';
+  $('unlockBtn').textContent = setup ? 'SET AND OPEN' : 'UNLOCK';
+  $('forgotBox').hidden = setup || err;
+  $('termsRow').hidden = err || termsAccepted();
+  $('termsOk').checked = false;
+  $('remember').checked = false;
+  $('lkErr').textContent = '';
+  $('pw1').value = $('pw2').value = '';
+  $('lock').hidden = false;
+  $('lockBtn').disabled = true;
+  if (!err) setTimeout(() => $('pw1').focus(), 60);
+}
+async function submitLock(ev) {
+  if (ev) ev.preventDefault();
+  if (lockMode !== 'setup' && lockMode !== 'unlock') return;
+  const p1 = $('pw1').value, p2 = $('pw2').value, btn = $('unlockBtn'), err = $('lkErr');
+  err.textContent = '';
+  if (!termsAccepted() && !$('termsOk').checked) { err.textContent = 'accept the terms first — or close the page; both are valid choices'; return; }
+  if (lockMode === 'setup') {
+    if (p1.length < 10) { err.textContent = 'at least 10 characters — a few unrelated words work best'; return; }
+    if (p1 !== p2) { err.textContent = 'the two entries are not the same'; return; }
+  } else if (!p1) return;
+  const idle = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'WORKING…';
+  try {
+    if (lockMode === 'setup') {
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const key = await deriveKey(p1, salt, KDF_ITER);
+      META = { v: 1, salt, iter: KDF_ITER, check: await seal('earlog', key, 'check') };
+      await idb.put('meta', META);
+      KEY = key;
+    } else {
+      const key = await deriveKey(p1, META.salt, META.iter);
+      try { await unseal(META.check, key, 'check'); } catch (e) { err.textContent = 'wrong passphrase'; return; }
+      KEY = key;
+    }
+    if (!termsAccepted()) store.set('earlog-terms', { v: TERMS_V, at: new Date().toISOString() });
+    try {
+      if ($('remember').checked) await idb.put('rk', KEY); else await idb.del('rk');
+    } catch (e) { log('"keep unlocked" is not supported in this browser — the passphrase will be asked each visit'); }
+    await afterUnlock();
+  } catch (e) {
+    err.textContent = 'error: ' + e.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = idle;
+  }
+}
+async function afterUnlock() {
+  const moved = await migratePlain();
+  await reloadFromVault();
+  $('pw1').value = $('pw2').value = '';
+  $('lock').hidden = true;
+  lockMode = null;
+  if (moved !== null) log(`moved ${moved} presses from the old unencrypted storage into the encrypted one; the plain copy is deleted`);
+  if (navigator.storage && navigator.storage.persist) {
+    navigator.storage.persist().then((ok) => { if (!ok) log('this browser may delete site data when space runs low — keep backups'); }).catch(() => {});
+  }
+  render();
+}
+async function lockNow() {
+  if (device && device.gatt.connected) device.gatt.disconnect();
+  await flush();
+  await idb.del('rk').catch(() => {});
+  KEY = null;
+  presses = emptyMap();
+  conns = [];
+  meanings = {};
+  env = new Map();
+  envMonths = new Map();
+  info = null;
+  render();
+  showLock('unlock');
+}
+async function forgetEverything() {
+  if (device && device.gatt.connected) device.gatt.disconnect();
+  clearTimeout(flushT);
+  dirty.clear();
+  await writeChain.catch(() => {});
+  try { await idb.clear(); } catch (e) { log('error: ' + e.message); }
+  ['earlog-last-logid', 'earlog-last-backup', 'earlog-connections', 'earlog-meanings'].forEach(store.del);
+  KEY = null;
+  META = null;
+  logId = null;
+  presses = emptyMap();
+  conns = [];
+  meanings = {};
+  env = new Map();
+  envMonths = new Map();
+  envDirty.clear();
+  info = null;
+  $('dataBox').hidden = true;
+  $('resetBtn').classList.remove('sel');
+  render();
+  showLock('setup');
+}
+async function boot() {
+  if (!window.indexedDB || !(window.crypto && crypto.subtle)) {
+    showLock('error', 'This browser cannot keep the log private: it has no IndexedDB or Web Crypto. Open the page over ' +
+      'https:// in Chrome or Edge, or in Bluefy on iPhone.');
+    return;
+  }
+  try {
+    await idb.open();
+    META = await idb.get('meta');
+  } catch (e) {
+    showLock('error', 'This browser blocks storage for this page (private mode?): ' + e.message);
+    return;
+  }
+  if (!META) { showLock('setup'); return; }
+  try {
+    const rk = await idb.get('rk');
+    if (rk) { await unseal(META.check, rk, 'check'); KEY = rk; await afterUnlock(); return; }
+  } catch (e) { await idb.del('rk').catch(() => {}); }
+  showLock('unlock');
+}
 
 // ── time (Europe/Bratislava) ─────────────────────────────────────
 const DTF = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Bratislava', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -262,8 +831,12 @@ function span(s) {
 }
 const median = (a) => { if (!a.length) return NaN; const b = a.slice().sort((x, y) => x - y); const m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
 function local(t) { if (!t) return ''; const p = P(t); return `${p.date} ${p.time}`; }
-function batteryText(mv, power) {
-  if (!mv) return '–';
+// fw ≥ 1.6 sends its own estimate (pct, hrs; -1 = unknown). Older firmware: volts for a coin cell,
+// a LiPo voltage curve otherwise.
+function batteryText(d) {
+  if (!d || !d.mv) return '–';
+  if (d.pct != null) return d.pct < 0 ? 'USB' : d.pct + ' %' + (d.pct <= 15 ? ' LOW' : '');
+  const mv = d.mv, power = d.power;
   if (power === 'coin') return (mv / 1000).toFixed(2) + ' V' + (mv < 2600 ? ' LOW' : '');
   const curve = [[4200, 100], [4100, 90], [4000, 80], [3900, 65], [3800, 50], [3700, 35], [3600, 20], [3500, 10], [3400, 5], [3300, 0]];
   let pct = 0;
@@ -273,6 +846,13 @@ function batteryText(mv, power) {
     if (mv >= v0) { pct = Math.round(p0 + (p1 - p0) * (mv - v0) / (v1 - v0)); break; }
   }
   return `${pct}%`;
+}
+function batterySub(d) {
+  if (!d || !d.mv) return '';
+  if (d.pct == null) return `${d.mv} mV`;
+  if (d.pct < 0) return 'no cell reading (USB)';
+  const v = (d.mv / 1000).toFixed(2) + ' V';
+  return d.hrs != null && d.hrs >= 0 ? `${v} · ≈ ${span(d.hrs * 3600)} left` : v;
 }
 function log(s) { const el = $('log'); el.textContent += s + '\n'; el.scrollTop = el.scrollHeight; }
 
@@ -316,10 +896,15 @@ function buildEvents() {
 function rangeOf(events) {
   const today = P(nowS()).key;
   if (view.range === 'today') return { from: today, to: today, days: 1 };
+  if (view.range === 'day') { const k = view.day && view.day <= today ? view.day : today; return { from: k, to: k, days: 1 }; }
   if (view.range === '7') return { from: kAdd(today, -6), to: today, days: 7 };
   if (view.range === '30') return { from: kAdd(today, -29), to: today, days: 30 };
   let from = today, to = today;
   for (const e of events) if (e.t) { const k = P(e.t).key; if (k < from) from = k; if (k > to) to = k; }
+  for (const m of envMonths.keys()) {   // sensor months before the first gesture count too
+    if (m === '0000-00' || m + '-31' >= from) continue;
+    for (const r of envMonths.get(m).values()) if (r.t) { const k = P(r.t).key; if (k < from) from = k; }
+  }
   return { from, to, days: kDiff(from, to) + 1, all: true };
 }
 const shown = (code) => !view.off.includes(code);
@@ -339,13 +924,11 @@ function showTip(chart, i, x, y) {
   for (const r of d.rows) {
     const row = document.createElement('div');
     row.className = 'tr';
-    const k = document.createElement('i');
-    if (r.color) k.style.setProperty('--c', r.color); else k.style.visibility = 'hidden';
     const b = document.createElement('b');
     b.textContent = r.v;
     const s = document.createElement('span');
     s.textContent = r.label;
-    row.append(k, b, s);
+    row.append(b, s);
     tipEl.append(row);
   }
   tipEl.style.display = 'block';
@@ -374,7 +957,8 @@ function niceMax(m) {
 }
 const T = (x, y, s, anchor = 'start', cls = '') => `<text x="${x}" y="${y}" text-anchor="${anchor}"${cls ? ` class="${cls}"` : ''}>${esc(s)}</text>`;
 
-// Stacked columns. cols: [{counts:{code:n}, label}] ; series: SERIES subset in fixed order.
+// Columns of the total of the shown gestures, one grey. Tap a column for the split by gesture (as text).
+// cols: [{counts:{code:n}, label}] ; series: the SERIES that count.
 function stackChart(chartId, el, cols, series, opt = {}) {
   const width = W(el), height = opt.height || 160;
   const padL = 30, padR = 6, padT = 14, padB = 20;
@@ -398,19 +982,12 @@ function stackChart(chartId, el, cols, series, opt = {}) {
   cols.forEach((c, i) => {
     const x = padL + i * band + (band - bw) / 2;
     const segs = series.filter((s) => c.counts[s.code] > 0);
-    let y = base, g = '';
-    segs.forEach((s, j) => {
-      const h = (c.counts[s.code] / ymax) * plotH;
-      const top = j === segs.length - 1;
-      const dh = top ? h : Math.max(1, h - 2);   // 2px surface gap between segments
-      g += top ? `<path class="s" d="${colPath(x, y - h, bw, dh, 4)}" fill="${s.color}"/>`
-               : `<rect class="s" x="${x}" y="${y - h + (h - dh)}" width="${bw}" height="${dh}" fill="${s.color}"/>`;
-      y -= h;
-    });
-    if (i === maxI && opt.labelMax !== false) g += T(x + bw / 2, y - 4, totals[i], 'middle', 'v');
+    const h = (totals[i] / ymax) * plotH;
+    let g = h > 0 ? `<path class="s" d="${colPath(x, base - h, bw, h, 4)}" fill="var(--bar)"/>` : '';
+    if (i === maxI && opt.labelMax !== false) g += T(x + bw / 2, base - h - 4, totals[i], 'middle', 'v');
     g += `<rect data-c="${chartId}" data-i="${i}" x="${padL + i * band}" y="${padT}" width="${band}" height="${plotH + padB}" fill="transparent"/>`;
     out += `<g class="col">${g}</g>`;
-    tips.push({ title: c.label, rows: [{ v: totals[i], label: 'total' }].concat(segs.slice().reverse().map((s) => ({ v: c.counts[s.code], label: `${s.sym}  ${s.name}`, color: s.color }))) });
+    tips.push({ title: c.label, rows: [{ v: totals[i], label: 'total' }].concat(segs.map((s) => ({ v: c.counts[s.code], label: `${s.sym}  ${gName(s)}` }))) });
   });
   out += `<line x1="${padL}" x2="${width - padR}" y1="${base}" y2="${base}" stroke="var(--axis)"/>`;
   (opt.ticks || []).forEach(([i, s]) => { out += T(padL + (i + 0.5) * band, base + 14, s, 'middle'); });
@@ -419,7 +996,7 @@ function stackChart(chartId, el, cols, series, opt = {}) {
 }
 
 function legend(el, series) {
-  el.innerHTML = series.map((s) => `<span><i class="k" style="--c:${s.color}"></i>${esc(s.sym)} ${esc(s.name)}</span>`).join('');
+  el.textContent = series.length ? `${series.map((s) => s.sym).join(' ')} counted together · tap a column for the split` : 'no gesture selected';
 }
 
 // ── render ───────────────────────────────────────────────────────
@@ -432,18 +1009,31 @@ function render() {
   const series = SERIES.filter((s) => shown(s.code) && (s.code !== 'O' || hasOther));
 
   renderDevice(all);
+  renderSenseTiles();
   renderFilters(hasOther);
+  renderCal(all);
   renderOverview(dated, R, all);
   renderGestures(all, dated, hasOther);
   renderTimeline(dated, R, series);
   renderHeat(dated);
   renderHold(dated);
+  renderSensors(R, dated);
   renderBattery();
   renderEvents(evs);
 
   const has = presses.size > 0;
   $('export').disabled = !has;
   $('raw').disabled = !has;
+  const sensed = hasSensors();
+  $('senseCsv').hidden = !sensed;
+  $('senseCsv').disabled = !env.size;
+  $('noiseBox').hidden = !sensed;
+  const noiseOk = !!rxChar && !!info && (info.sensors & 2) > 0;
+  $('calRef').disabled = $('calBtn').disabled = $('warnDb').disabled = !noiseOk;
+  $('backup').disabled = !KEY;
+  $('restore').disabled = !KEY;
+  $('lockBtn').disabled = !KEY;
+  $('connect').disabled = !KEY || !navigator.bluetooth;
 }
 
 function renderDevice(all) {
@@ -452,8 +1042,8 @@ function renderDevice(all) {
   const unsaved = info ? Math.max(0, info.count - info.saved) : null;
   $('device').innerHTML = [
     ['ON EARRING', d ? d.count : '–', d ? 'gestures stored' : ''],
-    ['UNSAVED', unsaved == null ? '–' : unsaved, unsaved ? 'export to mark saved' : info ? 'all saved' : ''],
-    ['BATTERY', d ? batteryText(d.mv, d.power) : '–', d && d.mv ? `${d.mv} mV` : ''],
+    ['UNSAVED', unsaved == null ? '–' : unsaved, unsaved ? 'BACKUP marks them saved' : info ? 'all saved' : ''],
+    ['BATTERY', batteryText(d), batterySub(d)],
     ['LAST CONNECT', last ? ago(last.t) : '–', last ? local(last.t).slice(0, 16) : ''],
   ].map(([l, v, s]) => `<div><span>${l}</span><b>${esc(v)}</b><small>${esc(s)}</small></div>`).join('');
   const q = { I: 0, F: 0, U: 0 };
@@ -462,7 +1052,8 @@ function renderDevice(all) {
   if (d) parts.push(`${d.name} · fw ${d.fw} · ${d.power === 'coin' ? 'coin cell' : 'LiPo'}`);
   if (info && info.long) parts.push(`long ≥ ${settings.long} ms, pause ≤ ${settings.gap} ms`);
   if (info && info.ignored) parts.push(`${info.ignored} unrecognised since power-up`);
-  parts.push(`on this phone: ${all.length} events`);
+  parts.push(`on this phone: ${all.length} events, encrypted`);
+  if (KEY) { const lb = store.get('earlog-last-backup', null); parts.push(lb ? `last backup ${ago(lb)}` : 'no backup yet'); }
   if (all.length) parts.push(`clock: ${q.I} exact · ${q.F} estimated${q.U ? ` · ${q.U} undated (connect once to date them)` : ''}`);
   $('devline').textContent = parts.join('  ·  ');
 }
@@ -470,7 +1061,45 @@ function renderDevice(all) {
 function renderFilters(hasOther) {
   for (const b of $('range').children) b.classList.toggle('sel', b.dataset.r === view.range);
   $('chips').innerHTML = SERIES.filter((s) => s.code !== 'O' || hasOther).map((s) =>
-    `<button class="chip${shown(s.code) ? '' : ' off'}" data-code="${s.code}" title="${esc(s.name)}"><i class="k" style="--c:${s.color}"></i>${esc(s.sym)}</button>`).join('');
+    `<button class="chip${shown(s.code) ? '' : ' off'}" data-code="${s.code}" title="${esc(gName(s))}">${esc(s.sym)}</button>`).join('');
+}
+
+// ── calendar: month grid, one tap opens a day; every section below then shows only that day ──
+const MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
+const monthAdd = (mk, n) => { const [y, m] = mk.split('-').map(Number); return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7); };
+function renderCal(all) {
+  const el = $('cal');
+  el.hidden = view.range !== 'day';
+  if (el.hidden) return;
+  const today = P(nowS()).key;
+  if (!view.day || view.day > today) view.day = today;
+  const month = view.month || view.day.slice(0, 7);
+  const counts = {};
+  for (const e of all) if (e.t && shown(e.code)) { const k = P(e.t).key; counts[k] = (counts[k] || 0) + 1; }
+  const [y, m] = month.split('-').map(Number);
+  const nDays = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  let g = WDN.map((d) => `<span>${d}</span>`).join('') + '<i></i>'.repeat(kWd(month + '-01'));
+  let monthN = 0;
+  for (let d = 1; d <= nDays; d++) {
+    const k = `${month}-${String(d).padStart(2, '0')}`, n = counts[k] || 0;
+    monthN += n;
+    const cls = [n ? 'has' : '', k === today ? 'now' : '', k === view.day ? 'sel' : ''].filter(Boolean).join(' ');
+    g += `<button data-k="${k}"${cls ? ` class="${cls}"` : ''}${k > today ? ' disabled' : ''} aria-label="${kDate(k)}, ${n} gestures">${d}<small>${n || ''}</small></button>`;
+  }
+  el.innerHTML =
+    `<div class="cal-h"><button data-m="-1" aria-label="previous month">‹</button><b>${MONTHS[m - 1]} ${y} · ${monthN}</b>` +
+    `<button data-m="1" aria-label="next month"${month >= today.slice(0, 7) ? ' disabled' : ''}>›</button></div>` +
+    `<div class="cal-g">${g}</div>` +
+    `<div class="cal-d"><button data-s="-1">‹ DAY</button><b>${WDN[kWd(view.day)]} ${kDate(view.day)} · ${counts[view.day] || 0}</b>` +
+    `<button data-s="1"${view.day >= today ? ' disabled' : ''}>DAY ›</button></div>`;
+}
+function openDay(k) {
+  view.range = 'day';
+  view.day = k;
+  view.month = null;
+  showRows = 300;
+  store.set('earlog-view', view);
+  render();
 }
 
 function renderOverview(dated, R, all) {
@@ -482,7 +1111,8 @@ function renderOverview(dated, R, all) {
   for (const e of dated) byHour[P(e.t).h]++;
   const peak = n ? byHour.indexOf(Math.max(...byHour)) : -1;
   const lastE = all.filter((e) => e.t && shown(e.code)).reduce((m, e) => (!m || e.t > m.t ? e : m), null);
-  const label = { today: 'today', 7: 'last 7 days', 30: 'last 30 days', all: `since ${kDate(R.from)}` }[view.range];
+  const label = { today: 'today', 7: 'last 7 days', 30: 'last 30 days', all: `since ${kDate(R.from)}`,
+    day: `${WDN[kWd(R.from)]} ${kDate(R.from)}` }[view.range];
   $('overview').innerHTML = [
     ['TOTAL', n, label],
     ['PER DAY', (n / R.days).toFixed(n / R.days < 10 ? 1 : 0), `average over ${R.days} d`],
@@ -504,15 +1134,15 @@ function renderGestures(all, dated, hasOther) {
     const todayN = all.filter((e) => e.code === s.code && e.t && P(e.t).key === today).length;
     const med = median(mine.map((e) => e.dur).filter((v) => v > 0));
     return `<div class="grow"${shown(s.code) ? '' : ' style="opacity:.35"'}>
-      <div class="sym"><i class="k" style="--c:${s.color}"></i>${esc(s.sym)}</div>
+      <div class="sym">${esc(s.sym)}</div>
       <input data-sym="${esc(s.sym)}" value="${esc(meanings[s.sym] || '')}" placeholder="${esc(s.name)} — meaning">
       <div class="stat"><b>${mine.length}</b><span>${Math.round(share * 100)}%</span>
-        <div class="share" style="--c:${s.color}"><div style="width:${(share * 100).toFixed(1)}%"></div></div>
+        <div class="share"><div style="width:${(share * 100).toFixed(1)}%"></div></div>
         <span style="white-space:nowrap">today ${todayN} · ${isFinite(med) ? (med / 1000).toFixed(2) + ' s' : '–'} · ${lastE ? ago(lastE.t) : 'never'}</span></div>
     </div>`;
   }).join('');
   for (const inp of document.querySelectorAll('#gest input')) {
-    inp.oninput = () => { meanings[inp.dataset.sym] = inp.value; store.set('earlog-meanings', meanings); if (renderEvents.last) renderEvents(renderEvents.last); };
+    inp.oninput = () => { meanings[inp.dataset.sym] = inp.value; saveSoon('meanings'); if (renderEvents.last) renderEvents(renderEvents.last); };
     inp.onblur = () => setTimeout(render, 0);
   }
 }
@@ -523,8 +1153,8 @@ function renderTimeline(dated, R, series) {
   if (!dated.length) { el.innerHTML = '<div class="empty">nothing in this range</div>'; TIPS.tl = []; $('tlTitle').textContent = 'PER DAY'; return; }
   let cols, ticks, title;
   const add = (c, code) => { c.counts[code] = (c.counts[code] || 0) + 1; };
-  if (view.range === 'today') {
-    title = 'PER HOUR — today';
+  if (view.range === 'today' || view.range === 'day') {
+    title = R.from === P(nowS()).key ? 'PER HOUR — today' : `PER HOUR — ${WDN[kWd(R.from)]} ${kDate(R.from)}`;
     cols = Array.from({ length: 24 }, (_, h) => ({ counts: {}, label: `${String(h).padStart(2, '0')}:00–${String((h + 1) % 24).padStart(2, '0')}:00` }));
     for (const e of dated) add(cols[P(e.t).h], e.code);
     ticks = [0, 6, 12, 18].map((h) => [h, String(h).padStart(2, '0')]);
@@ -566,7 +1196,7 @@ function renderHeat(dated) {
       const fill = v ? SEQ[Math.min(5, Math.ceil((v / max) * 6) - 1)] : 'var(--track)';
       const i = tips.length;
       tips.push({ title: `${WDN[d]} ${String(h).padStart(2, '0')}:00–${String((h + 1) % 24).padStart(2, '0')}:00`,
-        rows: [{ v, label: v === 1 ? 'gesture' : 'gestures' }].concat(SERIES.filter((s) => det[d][h][s.code]).map((s) => ({ v: det[d][h][s.code], label: `${s.sym}  ${s.name}`, color: s.color }))) });
+        rows: [{ v, label: v === 1 ? 'gesture' : 'gestures' }].concat(SERIES.filter((s) => det[d][h][s.code]).map((s) => ({ v: det[d][h][s.code], label: `${s.sym}  ${gName(s)}` }))) });
       out += `<rect class="cell" data-c="heat" data-i="${i}" x="${padL + h * cw + 1}" y="${padT + d * ch + 1}" width="${Math.max(1, cw - 2)}" height="${ch - 2}" rx="2" fill="${fill}"/>`;
     }
   }
@@ -631,11 +1261,13 @@ function renderBattery() {
   for (const v of [lo, lo + step, hi]) out += `<line x1="${padL}" x2="${padL + plotW}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v === lo ? 'var(--axis)' : 'var(--grid)'}"/>` + T(padL - 6, Y(v) + 3, (v / 1000).toFixed(2), 'end');
   if (coin && 2600 > lo && 2600 < hi) out += `<line x1="${padL}" x2="${padL + plotW}" y1="${Y(2600)}" y2="${Y(2600)}" stroke="var(--hot)" stroke-opacity=".6"/>` + T(padL + 4, Y(2600) + 12, 'LOW 2.60 V');
   const d = pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.t).toFixed(1)},${Y(p.mv).toFixed(1)}`).join('');
-  out += `<path d="${d}" fill="none" stroke="${BY_CODE.C.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  out += `<path d="${d}" fill="none" stroke="var(--bar)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
   const z = pts[pts.length - 1];
-  out += `<circle cx="${X(z.t)}" cy="${Y(z.mv)}" r="4" fill="${BY_CODE.C.color}" stroke="var(--bg)" stroke-width="2"/>` + T(X(z.t) + 8, Y(z.mv) + 4, (z.mv / 1000).toFixed(2) + ' V', 'start', 'v');
+  out += `<circle cx="${X(z.t)}" cy="${Y(z.mv)}" r="4" fill="var(--fg)" stroke="var(--bg)" stroke-width="2"/>` + T(X(z.t) + 8, Y(z.mv) + 4, (z.mv / 1000).toFixed(2) + ' V', 'start', 'v');
   out += T(padL, base + 14, P(t0).date) + T(padL + plotW, base + 14, P(t1).date, 'end');
-  const tips = pts.map((p) => ({ title: local(p.t).slice(0, 16), rows: [{ v: (p.mv / 1000).toFixed(2) + ' V', label: 'battery' }, { v: p.count, label: 'stored on earring' }] }));
+  const tips = pts.map((p) => ({ title: local(p.t).slice(0, 16), rows: [{ v: (p.mv / 1000).toFixed(2) + ' V', label: 'battery' }]
+    .concat(p.pct != null && p.pct >= 0 ? [{ v: p.pct + ' %', label: 'estimated charge' }] : [])
+    .concat([{ v: p.count, label: 'stored on earring' }]) }));
   pts.forEach((p, i) => {
     const xa = i ? (X(pts[i - 1].t) + X(p.t)) / 2 : padL, xb = i < pts.length - 1 ? (X(p.t) + X(pts[i + 1].t)) / 2 : padL + plotW;
     out += `<rect data-c="batt" data-i="${i}" x="${xa}" y="${padT}" width="${Math.max(1, xb - xa)}" height="${plotH}" fill="transparent"/>`;
@@ -644,11 +1276,353 @@ function renderBattery() {
   el.innerHTML = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="battery voltage at each connection">${out}</svg>`;
 }
 
+// ── sensors ──────────────────────────────────────────────────────
+// Local time without Intl on every point: the Bratislava offset is looked up once per hour.
+const offCache = new Map();
+function tzOff(t) {
+  const h = Math.floor(t / 3600);
+  let o = offCache.get(h);
+  if (o === undefined) {
+    const [hh, mm] = P(h * 3600).time.split(':').map(Number);
+    const u = new Date(h * 3600000);
+    let d = hh * 60 + mm - (u.getUTCHours() * 60 + u.getUTCMinutes());
+    if (d < -720) d += 1440;
+    if (d > 720) d -= 1440;
+    o = d * 60;
+    if (offCache.size > 200000) offCache.clear();
+    offCache.set(h, o);
+  }
+  return o;
+}
+const hhmm = (t) => P(t).time.slice(0, 5);
+function sensorData(R) {
+  const base = kNum(R.from);
+  const X = (t) => (t + tzOff(t)) / 86400 - base;   // days since the start of R.from, local time
+  const ok = (x) => x >= 0 && x < R.days;
+  wearStates();
+  const reads = [], temps = [], wits = [], mins = [];
+  let warns = 0;
+  for (const r of env.values()) {
+    if (!r.t) continue;
+    if (r.k === 'Q') {
+      for (let i = 0; i < 15; i++) {
+        const t = r.t + (i + 1) * r.slot, x = X(t);
+        if (!ok(x)) continue;
+        const worn = wornAt(r, i);
+        if (r.l[i]) reads.push({ t, x, db: dbOf(r.l[i]), slot: r.slot, worn });
+        if (r.c && r.c[i] != null) temps.push({ t, x, v: r.c[i], min: true, worn });
+        if (r.m) mins.push({ t, x, m: r.m[i], worn, slot: r.slot });
+      }
+      const tt = r.t + 15 * r.slot, xt = X(tt);
+      if (ok(xt)) { warns += r.warn || 0; if (!r.c && r.temp != null) temps.push({ t: tt, x: xt, v: r.temp }); }   // fw 1.7: one per quarter
+    } else {
+      const x = X(r.t);
+      if (!ok(x)) continue;
+      wits.push(Object.assign({ x }, r));
+      if (r.temp != null) temps.push({ t: r.t, x, v: r.temp, w: true });
+    }
+  }
+  const byT = (a, b) => a.t - b.t;
+  return { reads: reads.sort(byT), temps: temps.sort(byT), wits: wits.sort(byT), mins: mins.sort(byT), warns };
+}
+// Bins of the range, the same as the gesture timeline: hours of one day, days up to 62, else weeks.
+function binsOf(R) {
+  // (+1e-9: a reading exactly on the hour belongs to the hour it starts, not to rounding)
+  if (R.days === 1) return { n: 24, of: (x) => Math.floor(x * 24 + 1e-9), label: (i) => `${String(i).padStart(2, '0')}:00–${String((i + 1) % 24).padStart(2, '0')}:00`,
+    ticks: [0, 6, 12, 18].map((h) => [h, String(h).padStart(2, '0')]), unit: 'HOUR' };
+  if (R.days <= 62) {
+    const step = R.days <= 10 ? 1 : R.days <= 31 ? 5 : 10;
+    const ticks = [];
+    for (let i = 0; i < R.days; i++) if ((R.days - 1 - i) % step === 0) ticks.push([i, R.days <= 10 ? WDN[kWd(kAdd(R.from, i))] : kShort(kAdd(R.from, i))]);
+    return { n: R.days, of: (x) => Math.floor(x + 1e-9), label: (i) => { const k = kAdd(R.from, i); return `${WDN[kWd(k)]} ${kDate(k)}`; }, ticks, unit: 'DAY' };
+  }
+  const lead = kWd(R.from), nW = Math.floor((R.days - 1 + lead) / 7) + 1, step = Math.max(1, Math.ceil(nW / 6));
+  const ticks = [];
+  for (let i = 0; i < nW; i++) if ((nW - 1 - i) % step === 0) ticks.push([i, kShort(kAdd(R.from, i * 7 - lead))]);
+  return { n: nW, of: (x) => Math.floor((x + lead) / 7 + 1e-9), label: (i) => `week of ${kDate(kAdd(R.from, i * 7 - lead))}`, ticks, unit: 'WEEK' };
+}
+// Columns with their own tooltip rows. cols: [{v, label, rows:[{v, label}]}]
+function colChart(chartId, el, cols, opt = {}) {
+  const width = W(el), height = opt.height || 140;
+  const padL = 30, padR = 6, padT = 14, padB = 20;
+  const plotW = width - padL - padR, plotH = height - padT - padB, base = padT + plotH;
+  const ymax = niceMax(Math.max(1, ...cols.map((c) => c.v || 0)));
+  const band = plotW / cols.length, bw = Math.max(2, Math.min(24, band * 0.64));
+  let out = '';
+  for (const v of [ymax / 2, ymax]) {
+    const y = base - (v / ymax) * plotH;
+    out += `<line x1="${padL}" x2="${width - padR}" y1="${y}" y2="${y}" stroke="var(--grid)"/>` + T(padL - 6, y + 3, v, 'end');
+  }
+  out += T(padL - 6, base + 3, 0, 'end');
+  let maxI = -1;
+  cols.forEach((c, i) => { if (c.v > 0 && (maxI < 0 || c.v > cols[maxI].v)) maxI = i; });
+  cols.forEach((c, i) => {
+    const x = padL + i * band + (band - bw) / 2, h = ((c.v || 0) / ymax) * plotH;
+    let g = h > 0 ? `<path class="s" d="${colPath(x, base - h, bw, h, 4)}" fill="var(--bar)"/>` : '';
+    if (i === maxI) g += T(x + bw / 2, base - h - 4, opt.fmt ? opt.fmt(c.v) : c.v, 'middle', 'v');
+    g += `<rect data-c="${chartId}" data-i="${i}" x="${padL + i * band}" y="${padT}" width="${band}" height="${plotH + padB}" fill="transparent"/>`;
+    out += `<g class="col">${g}</g>`;
+  });
+  out += `<line x1="${padL}" x2="${width - padR}" y1="${base}" y2="${base}" stroke="var(--axis)"/>`;
+  (opt.ticks || []).forEach(([i, s]) => { out += T(padL + (i + 0.5) * band, base + 14, s, 'middle'); });
+  TIPS[chartId] = cols.map((c) => ({ title: c.label, rows: c.rows || [{ v: c.v, label: '' }] }));
+  el.innerHTML = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(opt.aria || '')}">${out}</svg>`;
+}
+// One line over the range. pts: [{x (days from the range start), y, t}], sorted. Too many points for the
+// width → bins (mean, or max for loudness, so peaks stay visible). Gaps longer than opt.gap break the line.
+function lineChart(chartId, el, pts, opt) {
+  const width = W(el), height = opt.height || 130, padL = 34, padR = 10, padT = 12, padB = 20;
+  const plotW = width - padL - padR, plotH = height - padT - padB, base = padT + plotH;
+  const days = opt.days;
+  let gap = opt.gap;
+  const maxN = Math.max(24, Math.floor(plotW / 2));
+  let ps = pts;
+  if (pts.length > maxN) {   // bins of equal width in x
+    const bw = days / maxN, bins = new Map();
+    for (const p of pts) {
+      const b = Math.floor(p.x / bw);
+      let o = bins.get(b);
+      if (!o) bins.set(b, (o = { xs: 0, n: 0, sum: 0, lo: Infinity, hi: -Infinity, t0: p.t, t1: p.t, hot: false }));
+      o.xs += p.x; o.n++; o.sum += p.y; o.lo = Math.min(o.lo, p.y); o.hi = Math.max(o.hi, p.y); o.t1 = p.t;
+      o.hot = o.hot || !!(opt.hot && opt.hot(p));
+    }
+    ps = [...bins.values()].map((o) => ({ x: o.xs / o.n, y: opt.agg === 'max' ? o.hi : o.sum / o.n, t: o.t0, t1: o.t1, n: o.n, lo: o.lo, hi: o.hi, hot: o.hot }));
+    gap = Math.max(gap, 2.5 * bw);
+  } else ps = pts.map((p) => Object.assign({ hot: !!(opt.hot && opt.hot(p)) }, p));
+  let lo = Math.min(...ps.map((p) => p.lo != null ? p.lo : p.y)), hi = Math.max(...ps.map((p) => p.hi != null ? p.hi : p.y));
+  if (opt.ref != null) { lo = Math.min(lo, opt.ref - 5); hi = Math.max(hi, opt.ref + 3); }
+  const st = opt.step || 5;
+  lo = Math.floor(lo / st) * st; hi = Math.ceil(hi / st) * st;
+  if (hi - lo < 2 * st) hi = lo + 2 * st;
+  const X = (x) => padL + (x / days) * plotW, Y = (v) => padT + (1 - (v - lo) / (hi - lo)) * plotH;
+  let out = '';
+  for (const v of [lo, (lo + hi) / 2, hi]) out += `<line x1="${padL}" x2="${padL + plotW}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v === lo ? 'var(--axis)' : 'var(--grid)'}"/>` + T(padL - 6, Y(v) + 3, Math.round(v * 10) / 10, 'end');
+  if (opt.ref != null) out += `<line x1="${padL}" x2="${padL + plotW}" y1="${Y(opt.ref)}" y2="${Y(opt.ref)}" stroke="var(--hot)" stroke-opacity=".6"/>` + T(padL + 4, Y(opt.ref) - 4, opt.refLabel || '');
+  let d = '';
+  ps.forEach((p, i) => { d += `${i && p.x - ps[i - 1].x <= gap ? 'L' : 'M'}${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`; });
+  out += `<path d="${d}" fill="none" stroke="var(--bar)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  ps.forEach((p, i) => {   // isolated points would vanish as zero-length paths
+    const alone = (i === 0 || p.x - ps[i - 1].x > gap) && (i === ps.length - 1 || ps[i + 1].x - p.x > gap);
+    if (alone) out += `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="2.5" fill="var(--bar)"/>`;
+    if (p.hot) out += `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="3.5" fill="var(--hot)" stroke="var(--bg)" stroke-width="1.5"/>`;
+  });
+  (opt.ticks || []).forEach(([x, s]) => { out += T(X(x), base + 14, s, 'middle'); });
+  const tips = ps.map((p) => ({ title: p.n > 1 ? `${local(p.t).slice(0, 16)} – ${hhmm(p.t1)} · ${p.n} readings` : local(p.t).slice(0, 16),
+    rows: p.n > 1 ? (opt.agg === 'max' ? [{ v: opt.fmt(p.hi), label: 'loudest' }, { v: opt.fmt(p.lo), label: 'quietest' }]
+      : [{ v: opt.fmt(p.hi), label: 'highest' }, { v: opt.fmt(p.y), label: 'average' }, { v: opt.fmt(p.lo), label: 'lowest' }])
+      : [{ v: opt.fmt(p.y), label: opt.what }] }));
+  ps.forEach((p, i) => {
+    const xa = i ? (X(ps[i - 1].x) + X(p.x)) / 2 : padL, xb = i < ps.length - 1 ? (X(p.x) + X(ps[i + 1].x)) / 2 : padL + plotW;
+    out += `<rect data-c="${chartId}" data-i="${i}" x="${xa}" y="${padT}" width="${Math.max(1, xb - xa)}" height="${plotH}" fill="transparent"/>`;
+  });
+  TIPS[chartId] = tips;
+  el.innerHTML = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(opt.aria || '')}">${out}</svg>`;
+}
+function lineTicks(R) {
+  if (R.days === 1) return [0, 6, 12, 18, 24].map((h) => [h / 24, String(h % 24).padStart(2, '0')]);
+  return binsOf(R).ticks.map(([i, s]) => (R.days <= 62 ? [i + 0.5, s] : [Math.max(0.5, i * 7 - kWd(R.from) + 3.5), s]));
+}
+const fmtDb = (v) => (v == null || !isFinite(v) ? '–' : Math.round(v) + ' dB');
+const fmtC = (v) => (v == null || !isFinite(v) ? '–' : v.toFixed(1) + ' °C');
+const makers = (w) => [['Apple', w.apple], ['Google', w.google], ['Microsoft', w.microsoft], ['Samsung', w.samsung]].filter(([, n]) => n > 0);
+
+// the wear state of the latest minute and since when it holds (gaps in the records end it)
+function lastWear() {
+  wearStates();
+  const qs = [...env.values()].filter((r) => r.k === 'Q' && r.t && r.m).sort((a, b) => b.t - a.t);
+  let state = null, since = null, at = null, prevT = null;
+  for (const r of qs) {
+    const w = wearOf.get(r);
+    for (let i = 14; i >= 0; i--) {
+      const t = r.t + (i + 1) * r.slot;
+      if (!w || w[i] == null) { if (state != null) return { state, since, at }; continue; }
+      if (state == null) { state = w[i]; at = t; since = t; prevT = t; continue; }
+      if (w[i] !== state || prevT - t > 1.5 * r.slot) return { state, since, at };
+      since = t;
+      prevT = t;
+    }
+  }
+  return { state, since, at };
+}
+// minutes that count for the noise dose: on the ear, or unknown (no motion data); never "not worn"
+const doseReads = (rs) => rs.filter((r) => r.worn !== 0);
+
+function renderSenseTiles() {
+  const el = $('sense');
+  el.hidden = !hasSensors();
+  if (el.hidden) return;
+  const live = !!rxChar && !!info;
+  let lastT = null, lastR = null, lastW = null;
+  for (const r of env.values()) {
+    if (!r.t) continue;
+    if (r.k === 'W') { if (!lastW || r.t > lastW.t) lastW = r; if (r.temp != null && (!lastT || r.t > lastT.t)) lastT = { t: r.t, v: r.temp }; continue; }
+    if (r.c) { for (let i = 14; i >= 0; i--) if (r.c[i] != null) { const t = r.t + (i + 1) * r.slot; if (!lastT || t > lastT.t) lastT = { t, v: r.c[i] }; break; } }
+    else { const te = r.t + 15 * r.slot; if (r.temp != null && (!lastT || te > lastT.t)) lastT = { t: te, v: r.temp }; }
+    for (let i = r.l.length - 1; i >= 0; i--) if (r.l[i]) { const t = r.t + (i + 1) * r.slot; if (!lastR || t > lastR.t) lastR = { t, db: dbOf(r.l[i]) }; break; }
+  }
+  const temp = live && info.temp != null ? { v: info.temp, s: 'now · chip, not air' } : lastT ? { v: lastT.v, s: ago(lastT.t) } : null;
+  const nz = live && info.lvl ? { db: dbOf(info.lvl), s: 'now' } : lastR ? { db: lastR.db, s: ago(lastR.t) } : null;
+  const today = P(nowS()).key;
+  const sd = sensorData({ from: today, to: today, days: 1 });
+  const lx = lex8(doseReads(sd.reads));
+  const lw = lastWear();
+  let wornV = '–', wornS = 'needs fw 1.8 (motion)';
+  if (live && info.worn != null) { wornV = info.worn ? 'ON EAR' : 'OFF'; wornS = lw.state === info.worn && lw.since ? `now · since ${hhmm(lw.since)}` : 'now'; }
+  else if (lw.state != null) { wornV = lw.state ? 'ON EAR' : 'OFF'; wornS = `since ${hhmm(lw.since)} · ${ago(lw.at)}`; }
+  const on = sd.mins.filter((m) => m.worn === 1).reduce((a, m) => a + m.slot / 60, 0);
+  const known = sd.mins.some((m) => m.worn != null);
+  const tiles = [
+    ['CHIP TEMP', temp ? fmtC(temp.v) : '–', temp ? temp.s : '', false],
+    ['NOISE', nz ? fmtDb(nz.db) : '–', `${nz ? nz.s + ' · ' : ''}warns at ${noise.warnDb}`, nz && nz.db >= noise.warnDb],
+    ['AROUND', lastW ? lastW.n : '–', lastW ? `${lastW.near} close · ${ago(lastW.t)}` : 'after the next gesture', false],
+    ['WORN', wornV, wornS, false],
+    ['ON EAR TODAY', known ? hm(on) : '–', known ? `off = ${wearCfg.idle} min still` : '', false],
+    ['DOSE TODAY', lx == null ? '–' : fmtDb(lx), 'LEX,8h · EU 80/85', lx != null && lx >= 85],
+  ];
+  el.innerHTML = tiles.map(([l, v, s, hot]) => `<div><span>${l}</span><b${hot ? ' class="hot"' : ''}>${esc(v)}</b><small>${esc(s)}</small></div>`).join('');
+}
+
+function renderSensors(R, dated) {
+  const box = $('senseBox');
+  box.hidden = !hasSensors();
+  if (box.hidden) { TIPS.wit = TIPS.noise = TIPS.temp = TIPS.worn = []; return; }
+  const sd = sensorData(R);
+  const B = binsOf(R);
+  const label = R.days === 1 ? `${WDN[kWd(R.from)]} ${kDate(R.from)}` : `${kDate(R.from)} – ${kDate(R.to)}`;
+
+  // WITNESS
+  const ws = sd.wits.filter((w) => !(w.flags & 1));
+  const busy = sd.wits.length - ws.length;
+  const nWit = ws.length, ns = ws.map((w) => w.n), close = ws.map((w) => w.near);
+  const most = ws.reduce((m, w) => (!m || w.n > m.n ? w : m), null);
+  const alone = ws.filter((w) => w.near === 0).length, tagged = ws.filter((w) => w.tags > 0).length;
+  $('witTiles').innerHTML = [
+    ['WITNESSED', nWit, `of ${dated.length} gestures`],
+    ['AROUND', nWit ? median(ns) : '–', 'median heard'],
+    ['CLOSE', nWit ? median(close) : '–', 'median ≈ 1–2 m'],
+    ['MOST', most ? most.n : '–', most ? `${R.days === 1 ? hhmm(most.t) : kShort(P(most.t).key) + ' ' + hhmm(most.t)}` : ''],
+    ['NOBODY CLOSE', nWit ? alone : '–', nWit ? `${Math.round((alone / nWit) * 100)} % of gestures` : ''],
+    ['TAGS NEARBY', nWit ? tagged : '–', 'gestures with a tracker'],
+  ].map(([l, v, s]) => `<div><span>${l}</span><b>${esc(v)}</b><small>${esc(s)}</small></div>`).join('');
+  $('witTitle').textContent = `WITNESS — devices heard after each gesture, median per ${B.unit.toLowerCase()}`;
+  if (!nWit) { $('witChart').innerHTML = `<div class="empty">no witness in this range${busy ? ` (${busy} listens failed: radio busy)` : ''}</div>`; $('witNote').textContent = ''; TIPS.wit = []; }
+  else {
+    const per = Array.from({ length: B.n }, () => []);
+    for (const w of ws) { const i = B.of(w.x); if (per[i]) per[i].push(w); }
+    colChart('wit', $('witChart'), per.map((a, i) => ({
+      v: a.length ? median(a.map((w) => w.n)) : 0, label: B.label(i),
+      rows: a.length ? [{ v: a.length, label: a.length === 1 ? 'gesture witnessed' : 'gestures witnessed' }, { v: median(a.map((w) => w.n)), label: 'median devices heard' },
+        { v: median(a.map((w) => w.near)), label: 'median close' }, { v: Math.max(...a.map((w) => w.n)), label: 'most' },
+        { v: a.reduce((s, w) => s + w.tags, 0), label: 'tracking tags (sum)' }] : [{ v: 0, label: 'no witness' }],
+    })), { ticks: B.ticks, aria: 'devices heard after each gesture' });
+    const tot = ws.reduce((s, w) => s + w.n, 0) || 1, sum = (k) => ws.reduce((s, w) => s + (w[k] || 0), 0);
+    const other = tot - sum('apple') - sum('google') - sum('microsoft') - sum('samsung');
+    const pc = (v) => `${Math.round((v / tot) * 100)} %`;
+    $('witNote').textContent = `of everything heard: Apple ${pc(sum('apple'))} · Google ${pc(sum('google'))} · Microsoft ${pc(sum('microsoft'))} · ` +
+      `Samsung ${pc(sum('samsung'))} · other ${pc(Math.max(0, other))} · ${pc(sum('named'))} sent a name` +
+      (busy ? ` · ${busy} listens failed (radio busy)` : '') + ' · counts only: no address, name or content is kept';
+  }
+
+  // WORN
+  const wm = sd.mins.filter((m) => m.worn != null);
+  if (!wm.length) {
+    $('wornTitle').textContent = 'WORN';
+    $('worn').innerHTML = `<div class="empty">${sd.mins.length || !sd.reads.length ? 'no motion readings in this range' : 'needs firmware 1.8 (motion sensor)'}</div>`;
+    $('wornNote').textContent = '';
+    TIPS.worn = [];
+  } else {
+    const perH = R.days > 1;   // per day / week: hours; one day: minutes per hour
+    $('wornTitle').textContent = `WORN — ${perH ? 'hours' : 'minutes'} on the ear per ${B.unit.toLowerCase()}`;
+    const per = Array.from({ length: B.n }, () => ({ on: 0, off: 0 }));
+    for (const m of wm) { const i = B.of(m.x); if (per[i]) per[i][m.worn ? 'on' : 'off'] += m.slot / 60; }
+    colChart('worn', $('worn'), per.map((c, i) => ({
+      v: perH ? Math.round((c.on / 60) * 10) / 10 : Math.round(c.on), label: B.label(i),
+      rows: c.on + c.off ? [{ v: hm(c.on), label: 'on the ear' }, { v: hm(c.off), label: 'not worn' }] : [{ v: '–', label: 'no motion readings' }],
+    })), { ticks: B.ticks, aria: 'time on the ear', fmt: (v) => (perH ? v + ' h' : v) });
+    // stretches off the ear: consecutive "not worn" minutes
+    const offs = [];
+    let cur = null;
+    for (const m of wm) {
+      if (m.worn === 0 && cur && m.t - cur.t1 <= 1.5 * m.slot) cur.t1 = m.t;
+      else if (m.worn === 0) offs.push((cur = { t0: m.t - m.slot, t1: m.t }));
+      else cur = null;
+    }
+    const onMin = wm.filter((m) => m.worn).reduce((a, m) => a + m.slot / 60, 0), offMin = wm.length ? wm.filter((m) => !m.worn).reduce((a, m) => a + m.slot / 60, 0) : 0;
+    const longest = offs.reduce((a, o) => (!a || o.t1 - o.t0 > a.t1 - a.t0 ? o : a), null);
+    const stamp2 = (t) => (R.days === 1 ? hhmm(t) : `${kShort(P(t).key)} ${hhmm(t)}`);
+    $('wornNote').textContent = `on the ear ${hm(onMin)} · not worn ${hm(offMin)} · taken off ${offs.length}×` +
+      (R.days === 1 && offs.length && offs.length <= 6 ? ` (${offs.map((o) => `${hhmm(o.t0)}–${hhmm(o.t1)}`).join(', ')})`
+        : longest ? ` · longest off ${hm((longest.t1 - longest.t0) / 60)} from ${stamp2(longest.t0)}` : '') +
+      ` · not worn = ${wearCfg.idle} still minutes or more; asleep with it on looks the same`;
+  }
+
+  // NOISE
+  const lim = noise.warnDb;
+  if (!sd.reads.length) { $('noise').innerHTML = '<div class="empty">no noise readings in this range</div>'; $('noiseNote').textContent = ''; TIPS.noise = []; $('noiseTitle').textContent = 'NOISE'; }
+  else if (R.days === 1) {
+    $('noiseTitle').textContent = `NOISE — one reading per minute, ${label}`;
+    lineChart('noise', $('noise'), sd.reads.map((r) => ({ x: r.x, y: r.db, t: r.t })), {
+      days: 1, gap: 4 / 1440, ref: lim, refLabel: `LED warning ${lim} dB`, agg: 'max', step: 10, hot: (p) => p.y >= lim,
+      fmt: fmtDb, what: 'loudness', ticks: lineTicks(R), aria: 'loudness per minute' });
+    const loud = sd.reads.reduce((m, r) => (!m || r.db > m.db ? r : m), null), over = sd.reads.filter((r) => r.db >= lim).length;
+    const dr = doseReads(sd.reads), lx = lex8(dr), offN = sd.reads.length - dr.length;
+    $('noiseNote').textContent = `${sd.reads.length} readings · loudest ${fmtDb(loud.db)} at ${hhmm(loud.t)} · ${over} at or above ${lim} dB · ` +
+      `LED warned ${sd.warns}× · LEX,8h on the ear ≈ ${fmtDb(lx)}${offN ? ` (${offN} readings while not worn left out)` : ''} · EU workplace action values 80 / 85 dB(A), limit 87`;
+  } else {
+    $('noiseTitle').textContent = `NOISE — minutes at or above ${lim} dB, per ${B.unit.toLowerCase()}`;
+    const per = Array.from({ length: B.n }, () => []);
+    for (const r of sd.reads) { const i = B.of(r.x); if (per[i]) per[i].push(r); }
+    const days = new Map();   // daily LEX,8h, on the ear
+    for (const r of doseReads(sd.reads)) { const k = Math.floor(r.x); if (!days.has(k)) days.set(k, []); days.get(k).push(r); }
+    let worst = null;
+    for (const [k, rs] of days) { const v = lex8(rs); if (!worst || v > worst.v) worst = { k, v }; }
+    colChart('noise', $('noise'), per.map((a, i) => {
+      const loudMin = Math.round(a.filter((r) => r.db >= lim).reduce((s, r) => s + r.slot, 0) / 60);
+      return { v: loudMin, label: B.label(i), rows: a.length ? [{ v: loudMin, label: `min ≥ ${lim} dB` }, { v: a.length, label: 'readings' },
+        { v: fmtDb(Math.max(...a.map((r) => r.db))), label: 'loudest' }, { v: fmtDb(lex8(doseReads(a))), label: 'LEX,8h on the ear' }] : [{ v: 0, label: 'no readings' }] };
+    }), { ticks: B.ticks, aria: 'minutes above the warning level' });
+    $('noiseNote').textContent = `${sd.reads.length} readings · LED warned ${sd.warns}× · loudest day ${worst ? `${kDate(kAdd(R.from, worst.k))}, LEX,8h ≈ ${fmtDb(worst.v)}` : '–'}` +
+      ' (EU workplace action values 80 / 85 dB(A), limit 87)';
+  }
+
+  // TEMPERATURE
+  if (!sd.temps.length) { $('temp').innerHTML = '<div class="empty">no temperature in this range</div>'; $('tempNote').textContent = ''; TIPS.temp = []; $('tempTitle').textContent = 'CHIP TEMPERATURE'; }
+  else {
+    $('tempTitle').textContent = `CHIP TEMPERATURE — ${label}`;
+    // the regular readings (every minute; fw 1.7: every quarter hour) make the line; readings at gestures
+    // (right after the radio listened) only if there are no others
+    const tq = sd.temps.filter((p) => !p.w), tl = tq.length ? tq : sd.temps;
+    const perMin = tl.some((p) => p.min);
+    lineChart('temp', $('temp'), tl.map((p) => ({ x: p.x, y: p.v, t: p.t })), {
+      days: R.days, gap: perMin ? (R.days === 1 ? 4 / 1440 : 0.01) : (R.days === 1 ? 50 / 1440 : 0.05), step: 2, fmt: fmtC, what: 'chip',
+      ticks: lineTicks(R), aria: 'chip temperature' });
+    const vs = tl.map((p) => p.v);
+    const onT = tl.filter((p) => p.worn === 1).map((p) => p.v), offT = tl.filter((p) => p.worn === 0).map((p) => p.v);
+    $('tempNote').textContent = `lowest ${fmtC(Math.min(...vs))} · median ${fmtC(median(vs))} · highest ${fmtC(Math.max(...vs))}` +
+      (onT.length && offT.length ? ` · median on the ear ${fmtC(median(onT))}, not worn ${fmtC(median(offT))}` : '') +
+      ' · the chip on your ear: between skin and air, a little above both while the radio works';
+  }
+}
+
+function witText(w) {
+  if (w.flags & 1) return 'radio busy — no witness';
+  const parts = [`${w.n} around`, `${w.near} close`];
+  if (w.max > -128 && w.n) parts.push(`${w.max} dBm`);
+  const mk = makers(w);
+  if (mk.length) parts.push(mk.map(([m, n]) => `${m} ${n}`).join(' '));
+  if (w.tags) parts.push(`${w.tags} tag${w.tags > 1 ? 's' : ''}`);
+  if (w.l) parts.push(fmtDb(dbOf(w.l)));
+  if (w.temp != null) parts.push(fmtC(w.temp));
+  return parts.join(' · ');
+}
+function witLine(w) { return w ? `<span class="w">${esc(witText(w))}</span>` : ''; }
 function renderEvents(evs) {
   renderEvents.last = evs;
   const list = evs.slice().sort((a, b) => (b.t || 0) - (a.t || 0) || b.first - a.first);
   $('evTitle').textContent = `EVENTS — ${list.length}`;
   if (!list.length) { $('events').innerHTML = '<div class="empty">nothing in this range</div>'; return; }
+  const witOf = new Map();   // gesture seq → its witness (this log only)
+  for (const r of env.values()) if (r.k === 'W' && r.log === logId) witOf.set(r.g, r);
   const groups = new Map();
   for (const e of list) { const k = e.t ? P(e.t).key : 'undated'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
   let html = '', rows = 0;
@@ -657,15 +1631,16 @@ function renderEvents(evs) {
     const cnt = {};
     for (const e of es) cnt[e.code] = (cnt[e.code] || 0) + 1;
     const head = k === 'undated' ? 'NO TIME YET — connect once after a reset to date these' : `${WDN[kWd(k)]} ${kDate(k)}`;
-    html += `<div class="day"><span>${head}</span><span class="dc"><span>${es.length}</span>${SERIES.filter((s) => cnt[s.code]).map((s) =>
-      `<span><i class="k" style="--c:${s.color}"></i>${esc(s.sym)} ${cnt[s.code]}</span>`).join('')}</span></div>`;
+    const jump = k !== 'undated' && !(view.range === 'day' && view.day === k);
+    html += `<div class="day"${jump ? ` data-k="${k}" title="open this day in the calendar"` : ''}><span>${head}</span><span class="dc"><span>${es.length}</span>${SERIES.filter((s) => cnt[s.code]).map((s) =>
+      `<span>${esc(s.sym)} ${cnt[s.code]}</span>`).join('')}</span></div>`;
     for (const e of es) {
       if (rows++ >= showRows) break;
       const recent = e.live && Date.now() - (e.rx || 0) < 60000;
       html += `<div class="ev${recent ? ' live' : ''}"><span class="t">${e.t ? P(e.t).time : '—'}</span>` +
-        `<span class="sym"><i class="k" style="--c:${BY_CODE[e.code].color}"></i>${esc(e.sym)}</span>` +
+        `<span class="sym">${esc(e.sym)}</span>` +
         `<span class="m">${esc(meanings[e.sym] || '')}</span><span class="d">${(e.dur / 1000).toFixed(2)} s</span>` +
-        `<span class="q" title="I exact · F estimated · U undated">${e.q}</span></div>`;
+        `<span class="q" title="I exact · F estimated · U undated">${e.q}</span>${witLine(witOf.get(e.first))}</div>`;
     }
   }
   if (list.length > showRows) html += `<button class="more" id="more">SHOW ${Math.min(300, list.length - showRows)} MORE</button>`;
@@ -676,10 +1651,11 @@ function renderEvents(evs) {
 // ── incoming lines ───────────────────────────────────────────────
 function setLogId(id) {
   if (logId === id) return;
-  if (presses.size && logId !== null) log(`earring log changed (${logId} → ${id}); earlier rows kept in storage under the old id`);
+  if (presses.size && logId !== null) log(`earring log changed (${logId} → ${id}); earlier rows kept on this phone under the old id`);
+  flush();
   logId = id;
   store.set('earlog-last-logid', logId);
-  presses = new Map(store.get('earlog-presses-' + logId, []).map((p) => [p.seq, p]));
+  presses = openLog(id);
 }
 function addPress(f, src) {
   // R|P,seq,utc,q,duration_ms,boot,device_s[,gesture]
@@ -688,11 +1664,7 @@ function addPress(f, src) {
   if (old && old.src === 'live' && src === 'backlog') { p.src = 'live'; p.rx = old.rx; }
   presses.set(p.seq, p);
 }
-let saveTimer = null;
-function persistSoon() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => store.set('earlog-presses-' + logId, [...presses.values()]), 300);
-}
+function persistSoon() { saveSoon('presses'); }
 let renderPending = false;
 function scheduleRender() { if (!renderPending) { renderPending = true; setTimeout(() => { renderPending = false; render(); }, 150); } }
 
@@ -701,12 +1673,22 @@ function onLine(line) {
   switch (f[0]) {
     case 'HI':
       info = { name: f[1], fw: f[2], logId: f[3], count: +f[4], saved: +f[5], mv: +f[6], power: f[7] || 'lipo',
-               long: f[8] === undefined ? null : +f[8], ignored: f[10] === undefined ? null : +f[10] };
+               long: f[8] === undefined ? null : +f[8], ignored: f[10] === undefined ? null : +f[10],
+               pct: f[11] === undefined ? null : +f[11], rest: f[12] === undefined ? null : +f[12],
+               hrs: f[13] === undefined ? null : +f[13] };
+      if (f[14] !== undefined) {   // fw ≥ 1.7: sensors
+        Object.assign(info, { envId: f[14], envCount: +f[15], envFirst: +f[16], temp: t10(f[17]), tempT: nowS(),
+          sensors: +f[20] || 0 });
+        setNoise(+f[18], +f[19]);
+      }
+      hiSeen = true;
       setLogId(info.logId);
-      conns.push({ t: nowS(), name: info.name, fw: info.fw, mv: info.mv, count: info.count, saved: info.saved, ignored: info.ignored, power: info.power });
+      conns.push({ t: nowS(), name: info.name, fw: info.fw, mv: info.mv, count: info.count, saved: info.saved, ignored: info.ignored, power: info.power,
+                   pct: info.pct, hrs: info.hrs });
       if (conns.length > 1000) conns = conns.slice(-1000);
-      store.set('earlog-connections', conns);
-      log(`${info.name} fw ${info.fw} · ${info.count} stored · ${info.saved} already saved · ${info.mv} mV`);
+      saveSoon('connections');
+      log(`${info.name} fw ${info.fw} · ${info.count} stored · ${info.saved} already saved · ${info.mv} mV` +
+          (info.pct != null && info.pct >= 0 ? ` · battery ${info.pct} %` : ''));
       if (f[8] !== undefined) setTiming(+f[8], +f[9]);
       if (info.ignored) log(`${info.ignored} unrecognised gestures ignored since the earring powered up`);
       render();
@@ -721,14 +1703,49 @@ function onLine(line) {
       if (navigator.vibrate) navigator.vibrate(20);
       break;
     case 'END': log(`backlog complete (next ${f[1]})`); render(); break;
-    case 'BAT': if (info) { info.mv = +f[1]; render(); } break;
+    case 'Q':
+    case 'W':
+      addEnv(f);
+      if (envFetching) { envFetching.n++; scheduleRender(); } else render();
+      break;
+    case 'ENDE': {
+      const asked = envFetching ? envFetching.from : null, n = envFetching ? envFetching.n : 0;
+      envFetching = null;
+      if (info) { info.envCount = +f[1]; info.envFirst = +f[2]; }
+      log(`sensor records: ${n} received (earring holds ${+f[1] - +f[2]})` +
+          (asked != null && asked < +f[2] ? ` · ${+f[2] - asked} older ones were overwritten on the earring before this phone got them` : ''));
+      render();
+      break;
+    }
+    case 'ENV':
+      if (info) {
+        info.temp = t10(f[1]); info.tempT = nowS(); info.lvl = +f[2]; info.lvlT = nowS();
+        info.worn = f[5] === '1' ? 1 : f[5] === '0' ? 0 : null;   // fw ≥ 1.8
+      }
+      setNoise(+f[3], +f[4]);
+      if (calPending != null && +f[2] > 0) {
+        const cal10 = Math.round(calPending * 10 - (+f[2] - 120) * 10);
+        calPending = null;
+        if (cal10 < 800 || cal10 > 1800) log(`calibration out of range (${(cal10 / 10).toFixed(1)}) — is the earring next to the meter?`);
+        else { log(`calibrated: offset ${(cal10 / 10).toFixed(1)} dB`); send(`N${cal10},${noise.warnDb}`).catch((e) => log('error: ' + e.message)); }
+      } else if (calPending != null) { calPending = null; log('no reading from the microphone — try again'); }
+      render();
+      break;
+    case 'NCFG': setNoise(+f[1], +f[2]); log(`noise on earring: offset ${(+f[1] / 10).toFixed(1)} dB, LED warning at ${f[2]} dB`); render(); break;
+    case 'BAT':
+      if (info) {
+        info.mv = +f[1];
+        if (f[2] !== undefined) { info.pct = +f[2]; info.rest = +f[3]; info.hrs = +f[4]; }
+        render();
+      }
+      break;
     case 'OK':
       if (f[1] === 'A') { if (info) info.saved = +f[2]; log(`earring: ${f[2]} marked as saved`); render(); }
       if (f[1] === 'WIPE') {
         log('earring erased');
-        clearPhoneData(wipePending ? wipePending.meanings : false);
+        clearPhoneData(wipePending ? wipePending.meanings : false)
+          .then(() => send('H')).catch(() => {});   // new log id, empty counts
         wipePending = null;
-        send('H').catch(() => {});   // new log id, empty counts
       }
       break;
     case 'BYE': log('earring closed the session'); break;
@@ -746,11 +1763,31 @@ function onNotify(ev) {
 }
 
 // ── Bluetooth ────────────────────────────────────────────────────
-async function send(cmd) {
-  if (!rxChar) return;
-  const data = new TextEncoder().encode(cmd);
-  if (rxChar.writeValueWithResponse) await rxChar.writeValueWithResponse(data);
-  else await rxChar.writeValue(data);
+// Writes go out one at a time: a second write while one is pending fails in Web Bluetooth.
+let sendChain = Promise.resolve();
+function send(cmd) {
+  const go = async () => {
+    const ch = rxChar;
+    if (!ch) return;
+    const data = new TextEncoder().encode(cmd);
+    if (ch.writeValueWithResponse) await ch.writeValueWithResponse(data);
+    else await ch.writeValue(data);
+  };
+  const p = sendChain.then(go, go);
+  sendChain = p.catch(() => {});
+  return p;
+}
+let hiSeen = false, envFetching = null, calPending = null;
+const until = (ok, ms) => new Promise((res) => { const t0 = Date.now(); const k = setInterval(() => { if (ok() || Date.now() - t0 > ms) { clearInterval(k); res(ok()); } }, 50); });
+function envNext(id) {   // first sensor record this phone does not have yet
+  let n = 0;
+  for (const r of env.values()) if (r.id === id && r.seq + 1 > n) n = r.seq + 1;
+  return n;
+}
+async function fetchEnv(from) {
+  if (!info || !info.sensors) return;
+  envFetching = { from, n: 0 };
+  await send('E' + from);
 }
 function setConnected(on) {
   $('state').textContent = on ? `connected: ${device.name || 'EARLOG'} — gestures appear live` : 'not connected — hold the button 5 s, then CONNECT';
@@ -759,10 +1796,13 @@ function setConnected(on) {
   $('end').disabled = !on;
   $('all').disabled = !on;
   $('resetAll').disabled = !on;
-  if (!on) { rxChar = null; $('long').disabled = $('gap').disabled = true; }
+  if (!on) { rxChar = null; $('long').disabled = $('gap').disabled = true; envFetching = null; calPending = null; }
+  const noiseOk = on && info && (info.sensors & 2);
+  $('calRef').disabled = $('calBtn').disabled = $('warnDb').disabled = !noiseOk;
 }
 async function connect() {
   if (device && device.gatt.connected) { device.gatt.disconnect(); return; }
+  if (!KEY) return;   // locked: nowhere to store what arrives
   try {
     if (!device) {
       device = await navigator.bluetooth.requestDevice({ filters: [{ services: [NUS] }] });
@@ -775,10 +1815,17 @@ async function connect() {
     txChar.addEventListener('characteristicvaluechanged', onNotify);
     await txChar.startNotifications();
     textBuf = '';
+    hiSeen = false;
     setConnected(true);
     await send('H');                                     // identify (log id, counts, battery, timing)
     await send('T' + (Date.now() / 1000).toFixed(3));   // clock sync point
     await send('D');                                     // everything not yet saved
+    if (await until(() => hiSeen, 4000) && info.sensors) {
+      let from = envNext(info.envId);
+      if (from > info.envCount) from = 0;               // the earring's sensor log restarted
+      await fetchEnv(from);                             // sensor records this phone hasn't got
+      if (info.sensors & 2) await send('S');            // a fresh noise reading for the tiles
+    }
   } catch (e) {
     log('error: ' + e.message);
     if (String(e.message).includes('chooser')) device = null;
@@ -786,9 +1833,9 @@ async function connect() {
 }
 
 // ── export ───────────────────────────────────────────────────────
-function download(name, text) {
+function download(name, text, type) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+  a.href = URL.createObjectURL(new Blob([text], { type: type + ';charset=utf-8' }));
   a.download = name;
   document.body.appendChild(a);
   a.click();
@@ -797,10 +1844,10 @@ function download(name, text) {
 // iPhone browsers (Bluefy and the like) often can't save a download. There the file goes through the
 // share sheet (Save to Files, Mail, AirDrop); if that is missing too, a text box to copy from.
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-async function deliver(name, text) {   // true once the data has left the page
-  if (!IOS) { download(name, text); return true; }
+async function deliver(name, text, type = 'text/csv') {   // true once the data has left the page
+  if (!IOS) { download(name, text, type); return true; }
   try {
-    const file = new File([text], name, { type: 'text/csv' });
+    const file = new File([text], name, { type });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       await navigator.share({ files: [file] });
       return true;
@@ -808,16 +1855,19 @@ async function deliver(name, text) {   // true once the data has left the page
   } catch (e) {
     if (e && e.name === 'AbortError') return false;   // share sheet closed without saving
   }
-  return showCsv(name, text);
+  return showCsv(name, text, type === 'text/csv'
+    ? 'Paste into Notes, Mail or Numbers. If connected, the earring marks these as saved after COPY.'
+    : 'Paste into a text file named ' + name + ' and keep it (Files, iCloud Drive). RESTORE reads that file.');
 }
-function showCsv(name, text) {
+function showCsv(name, text, hint) {
   return new Promise((resolve) => {
     const box = document.createElement('div');
     box.id = 'csvbox';
     box.innerHTML = '<div class="cb-in"><div class="cb-h"></div><textarea readonly></textarea>' +
       '<div class="cb-b"><button class="hot" data-a="copy">COPY</button><button data-a="close">CLOSE</button></div>' +
-      '<div class="cb-n">Paste into Notes, Mail or Numbers. If connected, the earring marks these as saved after COPY.</div></div>';
+      '<div class="cb-n"></div></div>';
     box.querySelector('.cb-h').textContent = name;
+    box.querySelector('.cb-n').textContent = hint;
     const ta = box.querySelector('textarea');
     ta.value = text;
     document.body.append(box);
@@ -844,11 +1894,21 @@ async function markSaved() {
   if (next > info.saved) await send('A' + next);
 }
 async function exportEvents() {
-  const lines = ['event,local_date,local_time,weekday,utc_iso,gesture,pattern,meaning,quality,first_seq,last_seq,duration_ms'];
+  const sensed = hasSensors();
+  const witOf = new Map();
+  for (const r of env.values()) if (r.k === 'W' && r.log === logId) witOf.set(r.g, r);
+  const lines = ['event,local_date,local_time,weekday,utc_iso,gesture,pattern,meaning,quality,first_seq,last_seq,duration_ms' +
+    (sensed ? ',devices_around,close,strongest_dbm,apple,google,microsoft,samsung,named,tags,loudness_db,chip_temp_c' : '')];
   buildEvents().forEach((e, i) => {
     const p = e.t ? P(e.t) : null;
-    lines.push([i + 1, p ? p.date : '', p ? p.time : '', p ? WDN[p.wd] : '', e.t ? new Date(e.t * 1000).toISOString() : '',
-      e.code, e.sym, meanings[e.sym] || '', e.q, e.first, e.last, e.dur].map(csvCell).join(','));
+    const row = [i + 1, p ? p.date : '', p ? p.time : '', p ? WDN[p.wd] : '', e.t ? new Date(e.t * 1000).toISOString() : '',
+      e.code, e.sym, meanings[e.sym] || '', e.q, e.first, e.last, e.dur];
+    if (sensed) {
+      const w = witOf.get(e.first), ok = w && !(w.flags & 1);
+      row.push(...(ok ? [w.n, w.near, w.max > -128 ? w.max : '', w.apple, w.google, w.microsoft, w.samsung, w.named, w.tags,
+        w.l ? dbOf(w.l).toFixed(1) : '', w.temp != null ? w.temp.toFixed(1) : ''] : new Array(11).fill('')));
+    }
+    lines.push(row.map(csvCell).join(','));
   });
   if (await deliver(`earlog_events_${stamp()}.csv`, lines.join('\n') + '\n')) await markSaved();
 }
@@ -859,6 +1919,104 @@ async function exportRaw() {
   [...presses.values()].sort((a, b) => a.seq - b.seq).forEach((p) =>
     lines.push([p.seq, p.t.toFixed(3), local(p.t), p.g || 'press', p.held, p.q, p.boot, p.dev.toFixed(3), evOf.get(p.seq)].join(',')));
   if (await deliver(`earlog_presses_${stamp()}.csv`, lines.join('\n') + '\n')) await markSaved();
+}
+
+// One row per reading: each minute (loudness, temperature, motion, worn), witness (each gesture);
+// fw 1.7 records also give a temperature row per quarter hour.
+async function exportSensors() {
+  wearStates();
+  const lines = ['kind,local_date,local_time,utc_iso,quality,loudness_db,chip_temp_c,moved,turn_class,worn,led_warnings,' +
+    'devices_around,close,strongest_dbm,apple,google,microsoft,samsung,named,tags,gesture_seq,earring_series,record_seq'];
+  const rows = [];
+  const blank = (n) => new Array(n).fill('');
+  for (const r of env.values()) {
+    if (r.k === 'Q') {
+      for (let i = 0; i < 15; i++) {
+        const l = r.l[i], c = r.c ? r.c[i] : null, m = r.m ? r.m[i] : null, w = wornAt(r, i);
+        if (!l && c == null && m == null) continue;
+        rows.push({ t: r.t + (i + 1) * r.slot, c: ['minute', r.q, l ? dbOf(l).toFixed(1) : '', c != null ? c.toFixed(1) : '',
+          m != null ? ((m & 8) ? 1 : 0) : '', m != null ? m & 7 : '', w == null ? '' : w, i === 14 && r.warn ? r.warn : '',
+          ...blank(9), '', r.id, r.seq] });
+      }
+      if (!r.c && (r.temp != null || r.warn)) rows.push({ t: r.t + 15 * r.slot, c: ['temperature', r.q, '', r.temp != null ? r.temp.toFixed(1) : '', '', '', '', r.warn || 0, ...blank(9), '', r.id, r.seq] });
+    } else {
+      const ok = !(r.flags & 1);
+      rows.push({ t: r.t, c: ['witness', r.q, r.l ? dbOf(r.l).toFixed(1) : '', r.temp != null ? r.temp.toFixed(1) : '', '', '', '', '',
+        ok ? r.n : '', ok ? r.near : '', ok && r.max > -128 ? r.max : '', ok ? r.apple : '', ok ? r.google : '', ok ? r.microsoft : '',
+        ok ? r.samsung : '', ok ? r.named : '', ok ? r.tags : '', r.g, r.id, r.seq] });
+    }
+  }
+  rows.sort((a, b) => a.t - b.t);
+  for (const { t, c } of rows) {
+    const p = t ? P(t) : null;
+    lines.push([c[0], p ? p.date : '', p ? p.time : '', t ? new Date(t * 1000).toISOString() : ''].concat(c.slice(1)).map(csvCell).join(','));
+  }
+  await deliver(`earlog_sensors_${stamp()}.csv`, lines.join('\n') + '\n');
+}
+
+// ── encrypted backup ─────────────────────────────────────────────
+// One file with every log, the battery history and the gesture meanings, sealed with the same key as
+// this phone's storage. The file says how the key was made (salt, rounds) but holds nothing readable.
+async function exportBackup() {
+  if (!KEY) return;
+  await flush();
+  const logs = {};
+  for (const name of await vault.names('presses-')) logs[name.slice(8)] = await vault.get(name, []);
+  const n = Object.values(logs).reduce((a, r) => a + r.length, 0);
+  const envRows = [];
+  for (const name of await vault.names('env-')) envRows.push(...(await vault.get(name, [])));
+  const box = await seal({ logs, conns, meanings, lastLogId: logId, env: envRows }, KEY, 'earlog-backup-1');
+  const file = {
+    format: 'earlog-backup', version: 1, created: new Date().toISOString(),
+    note: 'Encrypted EARLOG backup. Open it with RESTORE BACKUP on the EARLOG page and the passphrase in use when it was made.',
+    kdf: { name: 'PBKDF2', hash: 'SHA-256', iterations: META.iter, salt: b64(META.salt) },
+    cipher: 'AES-256-GCM', iv: b64(box.iv), data: b64(box.ct),
+  };
+  if (await deliver(`earlog_backup_${stamp()}.json`, JSON.stringify(file), 'application/json')) {
+    store.set('earlog-last-backup', nowS());
+    log(`backup saved: ${n} presses${envRows.length ? `, ${envRows.length} sensor records` : ''}, encrypted`);
+    await markSaved();
+    render();
+  }
+}
+async function restoreBackup(fileObj) {
+  if (!KEY || !fileObj) return;
+  let f;
+  try { f = JSON.parse(await fileObj.text()); } catch (e) { log('restore: this is not a backup file'); return; }
+  if (!f || f.format !== 'earlog-backup' || f.version !== 1 || !f.kdf) { log('restore: this is not an EARLOG backup'); return; }
+  let salt, iter, box;
+  try {
+    salt = unb64(f.kdf.salt);
+    iter = +f.kdf.iterations;
+    box = { iv: unb64(f.iv), ct: unb64(f.data) };
+  } catch (e) { log('restore: the file is damaged'); return; }
+  if (!(iter >= 100000 && iter <= 10000000)) { log('restore: unexpected key settings in the file'); return; }
+  const keys = [];
+  if (sameBytes(salt, META.salt) && iter === META.iter) keys.push(KEY);
+  const pw = $('bpw').value;
+  if (pw) keys.push(await deriveKey(pw, salt, iter));
+  let payload = null;
+  for (const k of keys) { try { payload = await unseal(box, k, 'earlog-backup-1'); break; } catch (e) { /* next key */ } }
+  if (!payload) {
+    log(keys.length ? 'restore: wrong passphrase for this backup'
+                    : 'restore: this backup was made with another passphrase — type it in the field under RESTORE BACKUP, then choose the file again');
+    $('dataBox').hidden = false;
+    $('resetBtn').classList.add('sel');
+    $('bpw').focus();
+    return;
+  }
+  await flush();
+  const oldId = logId, old = presses;
+  const n = await mergeIn(payload);
+  await reloadFromVault();
+  if (logId === oldId) {   // anything that arrived from the earring while restoring
+    let extra = 0;
+    for (const [s, p] of old) if (!presses.has(s)) { presses.set(s, p); extra++; }
+    if (extra) saveSoon('presses');
+  }
+  $('bpw').value = '';
+  log(`restored from ${fileObj.name}: ${n} presses added${mergeIn.env ? `, ${mergeIn.env} sensor records` : ''}, the rest were already here`);
+  render();
 }
 
 // ── timing (lives on the earring; the page keeps a copy to group fw 1.1 presses) ──
@@ -890,18 +2048,22 @@ function twoTap(btn, warning, action) {
     await action();
   };
 }
-function clearPhoneData(alsoMeanings) {
-  clearTimeout(saveTimer);
+async function clearPhoneData(alsoMeanings) {
+  clearTimeout(flushT);
+  dirty.clear();
+  await writeChain.catch(() => {});
   try {
-    const keys = [];
-    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('earlog-presses-')) keys.push(k); }
-    keys.forEach((k) => localStorage.removeItem(k));
-    localStorage.removeItem('earlog-connections');
-    if (alsoMeanings) localStorage.removeItem('earlog-meanings');
-  } catch (e) {}
-  presses = new Map();
+    for (const k of await vault.names('presses-')) await vault.del(k);
+    for (const k of await vault.names('env-')) await vault.del(k);
+    await vault.del('connections');
+    if (alsoMeanings) await vault.del('meanings');
+  } catch (e) { log('error: ' + e.message); }
+  presses = emptyMap();
   conns = [];
-  if (alsoMeanings) meanings = {};
+  env = new Map();
+  envMonths = new Map();
+  envDirty.clear();
+  if (alsoMeanings) meanings = {}; else saveSoon('meanings');
   showRows = 300;
   log('phone data cleared' + (alsoMeanings ? ', meanings too' : ''));
   render();
@@ -932,10 +2094,29 @@ $('range').onclick = (ev) => {
   const b = ev.target.closest('button');
   if (!b) return;
   view.range = b.dataset.r;
+  if (view.range === 'day') view.month = null;   // calendar opens on the last day you looked at
   showRows = 300;
   store.set('earlog-view', view);
   render();
 };
+$('cal').onclick = (ev) => {
+  const b = ev.target.closest('button');
+  if (!b || b.disabled) return;
+  if (b.dataset.k) return openDay(b.dataset.k);
+  if (b.dataset.s) return openDay(kAdd(view.day, +b.dataset.s));
+  if (b.dataset.m) {
+    view.month = monthAdd(view.month || view.day.slice(0, 7), +b.dataset.m);
+    store.set('earlog-view', view);
+    render();
+  }
+};
+$('events').addEventListener('click', (ev) => {   // a day heading in EVENTS opens that day in the calendar
+  const d = ev.target.closest('.day[data-k]');
+  if (!d) return;
+  openDay(d.dataset.k);
+  const f = document.querySelector('.filters');
+  scrollTo({ top: Math.max(0, $('cal').getBoundingClientRect().top + scrollY - f.offsetHeight) });
+});
 $('chips').onclick = (ev) => {
   const b = ev.target.closest('button');
   if (!b) return;
@@ -952,12 +2133,52 @@ $('resetBtn').onclick = () => {   // opens / closes the reset panel right under 
 $('connect').onclick = connect;
 $('export').onclick = exportEvents;
 $('raw').onclick = exportRaw;
-$('all').onclick = () => send('F');
+$('senseCsv').onclick = () => exportSensors().catch((e) => log('export failed: ' + e.message));
+$('warnDb').value = noise.warnDb;
+$('idleMin').value = wearCfg.idle;
+$('idleMin').onchange = () => {
+  const v = Math.round(+$('idleMin').value);
+  if (!(v >= 3 && v <= 120)) { log('still minutes out of range: 3–120'); $('idleMin').value = wearCfg.idle; return; }
+  wearCfg.idle = v;
+  store.set('earlog-wear', wearCfg);
+  render();
+};
+$('warnDb').onchange = async () => {
+  const w = Math.round(+$('warnDb').value);
+  if (!(w >= 60 && w <= 120)) { log('warning level out of range: 60–120 dB'); return; }
+  try { await send(`N${noise.cal10},${w}`); } catch (e) { log('error: ' + e.message); }
+};
+$('calBtn').onclick = async () => {
+  const ref = +$('calRef').value;
+  if (!(ref >= 40 && ref <= 130)) { log('type what the dB meter shows (40–130), then MEASURE + SET'); return; }
+  calPending = ref;
+  log('measuring on the earring …');
+  try { await send('S'); } catch (e) { calPending = null; log('error: ' + e.message); }
+};
+$('backup').onclick = () => exportBackup().catch((e) => log('backup failed: ' + e.message));
+$('restore').onclick = () => $('restoreFile').click();
+$('restoreFile').onchange = (ev) => {
+  const f = ev.target.files && ev.target.files[0];
+  ev.target.value = '';   // the same file can be chosen again
+  restoreBackup(f).catch((e) => log('restore failed: ' + e.message));
+};
+$('lockBtn').onclick = () => lockNow().catch((e) => log('error: ' + e.message));
+$('lockForm').onsubmit = submitLock;
+$('termsLink').onclick = showTerms;
+$('termsBtn').onclick = showTerms;
+$('termsClose').onclick = hideTerms;
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !$('terms').hidden) hideTerms(); });
+twoTap($('forgetAll'), () => 'TAP AGAIN — DELETE EVERYTHING ON THIS PHONE', forgetEverything);
+twoTap($('forgetLock'), () => 'TAP AGAIN — DELETE THE LOG ON THIS PHONE', forgetEverything);
+addEventListener('pagehide', () => { flush(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+$('all').onclick = () => { send('F').catch((e) => log('error: ' + e.message)); fetchEnv(0).catch((e) => log('error: ' + e.message)); };
 $('end').onclick = () => send('Z');
 let resizeT = null;
 addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(render, 150); });
 setInterval(() => { if (document.visibilityState === 'visible' && !(document.activeElement && document.activeElement.tagName === 'INPUT')) render(); }, 30000);
 render();
+boot();
 </script>
 </body>
 </html>
