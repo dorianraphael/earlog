@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- Privacy guarantee anyone can check: connect-src 'none' blocks every network request this page could make,
      so press data cannot leave it except as files the wearer saves. The script hash is updated by
      tools/csp_hash.py after every edit of the script (otherwise the browser refuses to run it). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kyg0jXcknwujjF1XwWrs+UKpUZX/SeLOfRVGjknJ3Tw='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-js7RsWjqYkx0y1nCHHOl/s0wfSSFOkC/QHBG9Y0fh+0='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0a0a0a">
 <title>EARLOG — receiver</title>
@@ -17,13 +17,42 @@
     /* No colour coding: gestures are told apart by their symbol and the name you gave them, nothing else. */
   }
   * { box-sizing:border-box; }
-  body { margin:0 auto; max-width:980px; background:var(--bg); color:var(--fg); font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
-  header { padding:18px 16px 10px; border-bottom:1px solid var(--line); }
+  [hidden] { display:none !important; }
+  body { margin:0 auto; max-width:980px; background:var(--bg); color:var(--fg); font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+         padding-bottom:calc(64px + env(safe-area-inset-bottom)); }
+  header { padding:calc(14px + env(safe-area-inset-top)) 16px 10px; border-bottom:1px solid var(--line); }
+  header .hd { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  header .hd > div { min-width:0; }
+  header #connect { flex:none; }
+  /* tabs: one category on screen at a time */
+  .pane[hidden], #filterBox[hidden], .card[hidden] { display:none !important; }
+  .card { border-bottom:1px solid var(--line); padding-bottom:6px; }
+  h2.ch { display:flex; justify-content:space-between; gap:10px; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; cursor:grab; }
+  h2.ch::after { content:'≡'; color:#333; flex:none; }
+  .tabs { position:fixed; bottom:0; left:50%; transform:translateX(-50%); width:100%; max-width:980px; z-index:15; display:grid;
+          grid-auto-flow:column; grid-auto-columns:1fr; background:var(--bg); border-top:1px solid var(--line);
+          padding-bottom:env(safe-area-inset-bottom); touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+  .tabs button { border:none; padding:9px 2px 10px; font-size:10px; letter-spacing:.06em; color:var(--dim); display:flex; flex-direction:column;
+                 align-items:center; gap:3px; position:relative; -webkit-touch-callout:none; min-width:0; overflow:hidden; }
+  .tabs button i { font-style:normal; font-size:15px; letter-spacing:0; line-height:1.1; }
+  .tabs button.sel { color:var(--fg); }
+  .tabs button.sel::before { content:''; position:absolute; top:-1px; left:22%; right:22%; height:2px; background:var(--fg); }
+  .tabs button.dot i::after { content:''; display:inline-block; width:6px; height:6px; border-radius:3px; background:var(--hot); margin-left:3px; vertical-align:top; }
+  .tabs button[hidden] { display:none; }
+  /* long press: the item lifts and follows the finger, the others make room */
+  .lift { position:relative; z-index:30; background:#151515 !important; outline:1px solid var(--fg); box-shadow:0 8px 24px rgba(0,0,0,.6); transition:none !important; }
+  .sorting > :not(.lift) { transition:transform .15s; }
+  .sorting { -webkit-user-select:none; user-select:none; }
+  .pane.compact > .card > :not(h2) { display:none !important; }
+  .pane.compact > .card { padding-bottom:0; }
+  .pane.compact > .card > h2 { padding-bottom:16px; }
+  #hint { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(72px + env(safe-area-inset-bottom)); z-index:16; background:#161616;
+          border:1px solid #333; padding:9px 12px; font-size:12px; color:var(--fg); max-width:340px; text-align:center; }
   h1 { margin:0; font-size:15px; letter-spacing:.22em; font-weight:600; }
   h2 { margin:0; padding:18px 16px 4px; font-size:11px; letter-spacing:.16em; color:var(--dim); font-weight:400; }
   #state { color:var(--dim); margin-top:4px; }
   #state.on { color:var(--hot); }
-  .bar { display:flex; flex-wrap:wrap; gap:8px; padding:12px 16px; border-bottom:1px solid var(--line); }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; padding:12px 16px; }
   button { background:none; color:var(--fg); border:1px solid #444; padding:10px 13px; font:inherit; letter-spacing:.08em; cursor:pointer; }
   button:disabled { color:#333; border-color:#1d1d1d; cursor:default; }
   button.hot { border-color:var(--hot); color:var(--hot); }
@@ -91,9 +120,8 @@
   .ev.live .sym, .ev.live .t { color:var(--hot); }
   .ev .w { grid-column:1 / -1; color:var(--dim); font-size:11px; padding:0 0 1px 138px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:-4px; }
   #sense[hidden], #senseBox[hidden], #live[hidden] { display:none; }
-  #live { border-bottom:1px solid var(--line); padding:12px 16px 8px; }
-  #live .lv-h { color:var(--dim); font-size:11px; letter-spacing:.16em; margin-bottom:6px; }
-  #live .lv-top { display:flex; gap:16px; align-items:center; }
+  #live .lv-top, #live .chart, #live #lvPress { padding-left:16px; padding-right:16px; }
+  #live .lv-top { display:flex; gap:16px; align-items:center; padding-top:6px; }
   #live .lv-num { font-size:44px; line-height:1; min-width:118px; font-variant-numeric:tabular-nums; white-space:nowrap; }
   #live .lv-num small { font-size:14px; color:var(--dim); }
   #live .lv-num.hot { color:var(--hot); }
@@ -118,17 +146,15 @@
   summary { padding:12px 16px; cursor:pointer; color:var(--dim); font-size:11px; letter-spacing:.16em; }
   .settings { display:flex; gap:16px; flex-wrap:wrap; padding:0 16px 14px; color:var(--dim); font-size:12px; }
   .settings label { display:flex; flex-direction:column; gap:4px; }
-  #log { padding:10px 16px 28px; color:var(--dim); font-size:12px; white-space:pre-wrap; max-height:22vh; overflow:auto; border-top:1px solid var(--line); }
+  #log { padding:6px 16px 16px; color:var(--dim); font-size:12px; white-space:pre-wrap; max-height:50vh; overflow:auto; }
   #nobt { display:none; padding:14px 16px; color:var(--hot); border-bottom:1px solid var(--line); }
   #tip { position:fixed; z-index:20; display:none; pointer-events:none; background:#141414; border:1px solid #2e2e2e; padding:8px 10px; font-size:12px; min-width:120px; max-width:260px; }
   #tip .th { color:var(--dim); font-size:11px; margin-bottom:4px; }
   #tip .tr { display:flex; align-items:center; gap:8px; }
   #tip .tr b { font-weight:600; min-width:24px; text-align:right; }
   #tip .tr span { color:var(--dim); }
-  #dataBox { border-bottom:1px solid var(--line); background:#0f0f0f; }
   .reset { padding:14px 16px 16px; display:flex; flex-direction:column; gap:12px; }
   .reset .rhead { color:var(--dim); font-size:11px; letter-spacing:.14em; }
-  #resetBtn.sel { border-color:var(--fg); color:var(--bg); background:var(--fg); }
   .reset .rrow { display:flex; gap:12px; align-items:flex-start; flex-wrap:wrap; }
   .reset .rrow button { flex:none; }
   .reset .rnote { color:var(--dim); font-size:11px; flex:1 1 220px; }
@@ -177,154 +203,240 @@
 </head>
 <body>
 <header>
-  <h1>EARLOG / RECEIVER</h1>
-  <div id="state">not connected — hold the button 5 s, then CONNECT</div>
+  <div class="hd">
+    <div>
+      <h1>EARLOG / RECEIVER</h1>
+      <div id="state">hold the earring button 5 s, then CONNECT</div>
+    </div>
+    <button id="connect" class="hot">CONNECT</button>
+  </div>
 </header>
 <div id="nobt">Web Bluetooth is not available in this browser. Use Chrome or Edge on Android or desktop, with the page opened from https:// or a local file. On iPhone use the Bluefy browser.</div>
-<div class="bar">
-  <button id="connect" class="hot">CONNECT</button>
-  <button id="all" disabled>FETCH ALL</button>
-  <button id="end" disabled>END SESSION</button>
-  <button id="backup" disabled>BACKUP</button>
-  <button id="export" disabled>EXPORT CSV</button>
-  <button id="raw" disabled>RAW CSV</button>
-  <button id="senseCsv" disabled hidden>SENSOR CSV</button>
-  <button id="resetBtn">DATA</button>
-  <button id="lockBtn" disabled>LOCK</button>
-</div>
-<div id="dataBox" hidden>
-  <div class="reset">
-    <div class="rhead">PRIVATE STORAGE</div>
-    <div class="priv">
-      Your presses live in three places, all in your hands:<br>
-      <b>1 · the earring</b> — keeps every gesture; a backup or CSV export marks them saved.<br>
-      <b>2 · this phone</b> — encrypted with your passphrase (AES-256-GCM). Without it nobody can read the log, AUSGANG
-      included. There is no recovery.<br>
-      <b>3 · backup files you keep</b> — encrypted the same way. Save them in Files, iCloud Drive or on a computer.<br>
-      This page cannot send anything over the internet: its security policy blocks every network request.
-      CSV exports are plain text — treat them like a diary.<br>
-      <b>Sensor earrings</b> also keep, the same way: per minute the chip temperature, one loudness number (never
-      sound) and whether it moved — from which the page works out when you wore it — and after each gesture how
-      many Bluetooth devices were around, counted by maker (never an address, a name or what they sent).
-    </div>
-    <div class="rrow">
-      <button id="termsBtn">TERMS</button>
-      <span class="rnote">The terms you accepted. Short, satirical, serious only where it has to be.</span>
-    </div>
-    <div class="rrow">
-      <button id="restore" disabled>RESTORE BACKUP</button>
-      <span class="rnote">Adds the presses from a backup file to this phone. Nothing here is overwritten or removed.
-        A backup made on another phone or with an older passphrase needs that passphrase:
-        <input id="bpw" type="password" autocomplete="off" placeholder="passphrase of that backup — only if different"></span>
-    </div>
-    <div class="rhead">RESET — each button needs a second tap within 4 s</div>
-    <div class="rrow">
-      <button id="clearPhone">CLEAR PHONE DATA</button>
-      <span class="rnote">Deletes the events and battery history stored in this browser. The earring keeps its own copy:
-        FETCH ALL brings back whatever is still on it.</span>
-    </div>
-    <div class="rrow">
-      <button id="resetAll" disabled>RESET EVERYTHING</button>
-      <span class="rnote">Erases every gesture stored on the earring and clears this phone. Connect first. Cannot be undone —
-        export before.</span>
-    </div>
-    <label><input type="checkbox" id="forgetMeanings"> also forget the gesture meanings</label>
-    <div class="rrow">
-      <button id="forgetAll">FORGET PASSPHRASE</button>
-      <span class="rnote">Deletes everything EARLOG keeps on this phone, the passphrase included, and starts over. Back up
-        first; the earring keeps its own copy.</span>
-    </div>
-  </div>
-</div>
 <input type="file" id="restoreFile" accept=".json,application/json" hidden>
 
-<div class="tiles t4" id="device"></div>
-<div id="live" hidden>
-  <div class="lv-h">LIVE — loudness on the earring now</div>
-  <div class="lv-top">
-    <div class="lv-num" id="lvNum"><span id="lvDb">–</span><small> dB</small></div>
-    <div class="lv-side">
-      <div class="lv-bar"><div id="lvFill" style="width:0"></div><i id="lvLim"></i></div>
-      <div class="lv-sub" id="lvSub">waiting for the first reading</div>
+<div id="filterBox">
+  <div class="filters">
+    <div class="seg" id="range">
+      <button data-r="today">TODAY</button><button data-r="7">7 D</button><button data-r="30">30 D</button><button data-r="all">ALL</button><button data-r="day">CALENDAR</button>
     </div>
+    <div class="chips" id="chips"></div>
   </div>
-  <div class="chart" id="lvSpark"></div>
-  <div id="lvPress"></div>
-</div>
-<div class="tiles t3" id="sense" hidden></div>
-<div class="meta" id="devline">no earring connected yet</div>
-
-<div class="filters">
-  <div class="seg" id="range">
-    <button data-r="today">TODAY</button><button data-r="7">7 D</button><button data-r="30">30 D</button><button data-r="all">ALL</button><button data-r="day">CALENDAR</button>
-  </div>
-  <div class="chips" id="chips"></div>
-</div>
-<div id="cal" hidden></div>
-
-<h2>OVERVIEW</h2>
-<div class="tiles t3" id="overview"></div>
-
-<h2>GESTURES — name each once, it applies to every event</h2>
-<div class="gest" id="gest"></div>
-
-<h2 id="tlTitle">PER DAY</h2>
-<div class="legend" id="tlLegend"></div>
-<div class="chart" id="timeline"></div>
-
-<h2>WHEN — weekday × hour</h2>
-<div class="chart" id="heat"></div>
-<div class="note" id="heatNote"></div>
-
-<h2>TIMING CHECK — how long single presses were held</h2>
-<div class="legend" id="holdLegend"></div>
-<div class="chart" id="hold"></div>
-<div class="note" id="holdNote"></div>
-
-<div id="senseBox" hidden>
-  <h2 id="witTitle">WITNESS — Bluetooth devices heard after each gesture</h2>
-  <div class="tiles t3" id="witTiles"></div>
-  <div class="chart" id="witChart"></div>
-  <div class="note" id="witNote"></div>
-  <h2 id="wornTitle">WORN</h2>
-  <div class="chart" id="worn"></div>
-  <div class="note" id="wornNote"></div>
-  <h2 id="noiseTitle">NOISE</h2>
-  <div class="chart" id="noise"></div>
-  <div class="note" id="noiseNote"></div>
-  <h2 id="tempTitle">CHIP TEMPERATURE</h2>
-  <div class="chart" id="temp"></div>
-  <div class="note" id="tempNote"></div>
+  <div id="cal" hidden></div>
 </div>
 
-<h2>BATTERY — read at each connection</h2>
-<div class="chart" id="batt"></div>
+<main id="main">
+<!-- ── NOW ── -->
+<section class="pane" data-tab="now">
+  <section class="card" data-card="live" id="live" hidden>
+    <h2 class="ch">LIVE — loudness on the earring now</h2>
+    <div class="lv-top">
+      <div class="lv-num" id="lvNum"><span id="lvDb">–</span><small> dB</small></div>
+      <div class="lv-side">
+        <div class="lv-bar"><div id="lvFill" style="width:0"></div><i id="lvLim"></i></div>
+        <div class="lv-sub" id="lvSub">waiting for the first reading</div>
+      </div>
+    </div>
+    <div class="chart" id="lvSpark"></div>
+    <div id="lvPress"></div>
+  </section>
+  <section class="card" data-card="earring">
+    <h2 class="ch">EARRING</h2>
+    <div class="tiles t4" id="device"></div>
+    <div class="tiles t3" id="sense" hidden></div>
+    <div class="meta" id="devline">no earring connected yet</div>
+    <div class="bar">
+      <button id="all" disabled>FETCH ALL</button>
+      <button id="end" disabled>END SESSION</button>
+    </div>
+  </section>
+  <section class="card" data-card="battery">
+    <h2 class="ch">BATTERY — read at each connection</h2>
+    <div class="chart" id="batt"></div>
+  </section>
+</section>
 
-<h2 id="evTitle">EVENTS</h2>
-<div id="events"></div>
+<!-- ── GESTURES ── -->
+<section class="pane" data-tab="gestures" hidden>
+  <section class="card" data-card="overview">
+    <h2 class="ch">OVERVIEW</h2>
+    <div class="tiles t3" id="overview"></div>
+  </section>
+  <section class="card" data-card="meanings">
+    <h2 class="ch">GESTURES — name each once, it applies to every event</h2>
+    <div class="gest" id="gest"></div>
+  </section>
+  <section class="card" data-card="timeline">
+    <h2 class="ch" id="tlTitle">PER DAY</h2>
+    <div class="legend" id="tlLegend"></div>
+    <div class="chart" id="timeline"></div>
+  </section>
+  <section class="card" data-card="when">
+    <h2 class="ch">WHEN — weekday × hour</h2>
+    <div class="chart" id="heat"></div>
+    <div class="note" id="heatNote"></div>
+  </section>
+  <section class="card" data-card="hold">
+    <h2 class="ch">TIMING CHECK — how long single presses were held</h2>
+    <div class="legend" id="holdLegend"></div>
+    <div class="chart" id="hold"></div>
+    <div class="note" id="holdNote"></div>
+  </section>
+</section>
 
-<details>
-  <summary>TIMING — stored on the earring, change while connected</summary>
-  <div class="settings">
-    <label>held this long = long press (ms, 200–4000)<input id="long" type="number" min="200" max="4000" step="10" disabled></label>
-    <label>max pause inside a gesture (ms, 150–1500)<input id="gap" type="number" min="150" max="1500" step="10" disabled></label>
-  </div>
-</details>
-<details id="noiseBox" hidden>
-  <summary>SENSORS — noise calibration, warning level, when "not worn" starts</summary>
-  <div class="settings">
-    <label>a dB meter next to the earring reads (dB)<input id="calRef" type="number" min="40" max="130" step="0.5" disabled></label>
-    <label>&nbsp;<button id="calBtn" disabled>MEASURE + SET</button></label>
-    <label>LED warning at (dB, 60–120)<input id="warnDb" type="number" min="60" max="120" step="1" disabled></label>
-    <label>not worn after this many still minutes (page only)<input id="idleMin" type="number" min="3" max="120" step="1"></label>
-  </div>
-  <div class="note" id="calNote">Hold the earring next to the phone running a dB meter app (A-weighted, slow). Play
-    something steady and loud — music at 75–90 dB works best. Type what the app shows, press MEASURE + SET. The new
-    offset applies to every reading already stored, too.<br>
-    Not worn: the motion sensor saw no movement for that many minutes in a row. Changing it here redraws the whole
-    history; the earring itself uses its own setting (IDLE_MIN) only to keep the LED quiet when it lies on a table.</div>
-</details>
-<div id="log"></div>
+<!-- ── EVENTS ── -->
+<section class="pane" data-tab="events" hidden>
+  <section class="card" data-card="events">
+    <h2 class="ch" id="evTitle">EVENTS</h2>
+    <div id="events"></div>
+  </section>
+</section>
+
+<!-- ── WITNESS ── -->
+<section class="pane" data-tab="witness" hidden>
+  <section class="card" data-card="witness">
+    <h2 class="ch" id="witTitle">WITNESS</h2>
+    <div class="tiles t3" id="witTiles"></div>
+    <div class="chart" id="witChart"></div>
+    <div class="note" id="witNote"></div>
+  </section>
+</section>
+
+<!-- ── SENSES ── -->
+<section class="pane" data-tab="senses" hidden>
+  <section class="card" data-card="worn">
+    <h2 class="ch" id="wornTitle">WORN</h2>
+    <div class="chart" id="worn"></div>
+    <div class="note" id="wornNote"></div>
+  </section>
+  <section class="card" data-card="noise">
+    <h2 class="ch" id="noiseTitle">NOISE</h2>
+    <div class="chart" id="noise"></div>
+    <div class="note" id="noiseNote"></div>
+  </section>
+  <section class="card" data-card="temp">
+    <h2 class="ch" id="tempTitle">CHIP TEMPERATURE</h2>
+    <div class="chart" id="temp"></div>
+    <div class="note" id="tempNote"></div>
+  </section>
+</section>
+
+<!-- ── DATA ── -->
+<section class="pane" data-tab="data" hidden>
+  <section class="card" data-card="save">
+    <h2 class="ch">SAVE — backups and exports</h2>
+    <div class="reset">
+      <div class="rrow">
+        <button id="backup" disabled>BACKUP</button>
+        <span class="rnote">Everything, encrypted with your passphrase, as one file. Keep it in Files or iCloud Drive.
+          Also marks the presses as saved on the earring.</span>
+      </div>
+      <div class="rrow">
+        <button id="export" disabled>EXPORT CSV</button>
+        <span class="rnote">One row per gesture, readable in Numbers or Excel. Plain text — treat it like a diary.</span>
+      </div>
+      <div class="rrow">
+        <button id="raw" disabled>RAW CSV</button>
+        <span class="rnote">Every stored record as the earring sent it.</span>
+      </div>
+      <div class="rrow" id="senseCsvRow" hidden>
+        <button id="senseCsv" disabled>SENSOR CSV</button>
+        <span class="rnote">One row per minute (loudness, temperature, motion, worn) and per witness.</span>
+      </div>
+      <div class="rrow">
+        <button id="restore" disabled>RESTORE BACKUP</button>
+        <span class="rnote">Adds the presses from a backup file to this phone. Nothing here is overwritten or removed.
+          A backup made on another phone or with an older passphrase needs that passphrase:
+          <input id="bpw" type="password" autocomplete="off" placeholder="passphrase of that backup — only if different"></span>
+      </div>
+    </div>
+  </section>
+  <section class="card" data-card="timing">
+    <h2 class="ch">TIMING — stored on the earring, change while connected</h2>
+    <div class="settings">
+      <label>held this long = long press (ms, 200–4000)<input id="long" type="number" min="200" max="4000" step="10" disabled></label>
+      <label>max pause inside a gesture (ms, 150–1500)<input id="gap" type="number" min="150" max="1500" step="10" disabled></label>
+    </div>
+  </section>
+  <section class="card" data-card="sensors" id="noiseBox" hidden>
+    <h2 class="ch">SENSORS — noise calibration, warning level, when "not worn" starts</h2>
+    <div class="settings">
+      <label>a dB meter next to the earring reads (dB)<input id="calRef" type="number" min="40" max="130" step="0.5" disabled></label>
+      <label>&nbsp;<button id="calBtn" disabled>MEASURE + SET</button></label>
+      <label>LED warning at (dB, 60–120)<input id="warnDb" type="number" min="60" max="120" step="1" disabled></label>
+      <label>not worn after this many still minutes (page only)<input id="idleMin" type="number" min="3" max="120" step="1"></label>
+    </div>
+    <div class="note" id="calNote">Hold the earring next to the phone running a dB meter app (A-weighted, slow). Play
+      something steady and loud — music at 75–90 dB works best. Type what the app shows, press MEASURE + SET. The new
+      offset applies to every reading already stored, too.<br>
+      Not worn: the motion sensor saw no movement for that many minutes in a row. Changing it here redraws the whole
+      history; the earring itself uses its own setting (IDLE_MIN) only to keep the LED quiet when it lies on a table.</div>
+  </section>
+  <section class="card" data-card="storage" id="dataBox">
+    <h2 class="ch">PRIVATE STORAGE</h2>
+    <div class="reset">
+      <div class="priv">
+        Your presses live in three places, all in your hands:<br>
+        <b>1 · the earring</b> — keeps every gesture; a backup or CSV export marks them saved.<br>
+        <b>2 · this phone</b> — encrypted with your passphrase (AES-256-GCM). Without it nobody can read the log, AUSGANG
+        included. There is no recovery.<br>
+        <b>3 · backup files you keep</b> — encrypted the same way. Save them in Files, iCloud Drive or on a computer.<br>
+        This page cannot send anything over the internet: its security policy blocks every network request.
+        CSV exports are plain text — treat them like a diary.<br>
+        <b>Sensor earrings</b> also keep, the same way: per minute the chip temperature, one loudness number (never
+        sound) and whether it moved — from which the page works out when you wore it — and after each gesture how
+        many Bluetooth devices were around, counted by maker (never an address, a name or what they sent).
+      </div>
+      <div class="rrow">
+        <button id="lockBtn" disabled>LOCK</button>
+        <span class="rnote">Closes the log on this phone until the passphrase is typed again.</span>
+      </div>
+      <div class="rrow">
+        <button id="termsBtn">TERMS</button>
+        <span class="rnote">The terms you accepted. Short, satirical, serious only where it has to be.</span>
+      </div>
+    </div>
+  </section>
+  <section class="card" data-card="reset">
+    <h2 class="ch">RESET — each button needs a second tap within 4 s</h2>
+    <div class="reset">
+      <div class="rrow">
+        <button id="clearPhone">CLEAR PHONE DATA</button>
+        <span class="rnote">Deletes the events and battery history stored in this browser. The earring keeps its own copy:
+          FETCH ALL brings back whatever is still on it.</span>
+      </div>
+      <div class="rrow">
+        <button id="resetAll" disabled>RESET EVERYTHING</button>
+        <span class="rnote">Erases every gesture stored on the earring and clears this phone. Connect first. Cannot be undone —
+          export before.</span>
+      </div>
+      <label><input type="checkbox" id="forgetMeanings"> also forget the gesture meanings</label>
+      <div class="rrow">
+        <button id="forgetAll">FORGET PASSPHRASE</button>
+        <span class="rnote">Deletes everything EARLOG keeps on this phone, the passphrase included, and starts over. Back up
+          first; the earring keeps its own copy.</span>
+      </div>
+      <div class="rrow">
+        <button id="layoutReset">RESET LAYOUT</button>
+        <span class="rnote">Tabs and sections back in their first order.</span>
+      </div>
+    </div>
+  </section>
+  <section class="card" data-card="log">
+    <h2 class="ch">LOG — what the earring and this page did</h2>
+    <div id="log"></div>
+  </section>
+</section>
+</main>
+
+<nav class="tabs" id="tabs" aria-label="sections">
+  <button data-tab="now"><i>◉</i>NOW</button>
+  <button data-tab="gestures"><i>•—</i>GESTURES</button>
+  <button data-tab="events"><i>≡</i>EVENTS</button>
+  <button data-tab="witness"><i>◎</i>WITNESS</button>
+  <button data-tab="senses"><i>∿</i>SENSES</button>
+  <button data-tab="data"><i>⌸</i>DATA</button>
+</nav>
+<div id="hint" hidden></div>
 <div id="tip"></div>
 
 <div id="lock" hidden>
@@ -412,7 +524,7 @@ const store = {
   del(k) { try { localStorage.removeItem(k); } catch (e) {} },
 };
 const settings = Object.assign({ gap: 400, long: 500 }, store.get('earlog-settings', {}));
-const view = Object.assign({ range: '7', off: [], day: null, month: null }, store.get('earlog-view', {}));
+const view = Object.assign({ range: '7', off: [], day: null, month: null, tab: 'now' }, store.get('earlog-view', {}));
 let logId = store.get('earlog-last-logid', null);
 // Personal data. Filled from the encrypted vault after UNLOCK, emptied again by LOCK.
 let meanings = {};
@@ -618,7 +730,9 @@ function addEnv(f) {
       c: list(f[9], (x) => (x === '' ? null : +x / 10)) })); // fw ≥ 1.8: °C per minute
   } else {
     putEnv(Object.assign(base, { k: 'W', log: logId, g: +f[4], temp: t10(f[5]), n: +f[6], near: +f[7], max: +f[8],
-      apple: +f[9], google: +f[10], microsoft: +f[11], samsung: +f[12], named: +f[13], tags: +f[14], l: +f[15], flags: +f[16] }));
+      apple: +f[9], google: +f[10], microsoft: +f[11], samsung: +f[12], named: +f[13], tags: +f[14], l: +f[15], flags: +f[16] },
+      f[17] === undefined ? {} : {   // fw ≥ 2.0: what kind of device
+        phones: +f[17], phonesNear: +f[18], watches: +f[19], audio: +f[20], computers: +f[21], home: +f[22] }));
   }
 }
 const dbOf = (lvl) => (lvl ? lvl - 120 + noise.cal10 / 10 : null);   // stored byte → calibrated dB
@@ -817,6 +931,10 @@ async function submitLock(ev) {
   }
 }
 async function afterUnlock() {
+  if (!store.get('earlog-hint-layout', false)) {
+    store.set('earlog-hint-layout', true);
+    setTimeout(() => hint('Tip: hold a tab or a section title, then drag, to change the order', 6000), 600);
+  }
   const moved = await migratePlain();
   await reloadFromVault();
   $('pw1').value = $('pw2').value = '';
@@ -859,8 +977,6 @@ async function forgetEverything() {
   envMonths = new Map();
   envDirty.clear();
   info = null;
-  $('dataBox').hidden = true;
-  $('resetBtn').classList.remove('sel');
   render();
   showLock('setup');
 }
@@ -1043,7 +1159,8 @@ document.addEventListener('pointerdown', tipFrom);
 addEventListener('scroll', hideTip, { passive: true });
 
 // ── SVG helpers ──────────────────────────────────────────────────
-const W = (el) => Math.max(280, Math.min(1000, el.clientWidth - 16));
+// width for a chart; charts in a hidden tab take the width they will have when shown
+const W = (el) => Math.max(280, Math.min(1000, (el.clientWidth || $('main').clientWidth) - 16));
 function colPath(x, y, w, h, r) {   // rounded data-end on top, square at the baseline
   r = Math.min(r, w / 2, h);
   return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
@@ -1123,8 +1240,9 @@ function render() {
   $('export').disabled = !has;
   $('raw').disabled = !has;
   const sensed = hasSensors();
-  $('senseCsv').hidden = !sensed;
+  $('senseCsvRow').hidden = !sensed;
   $('senseCsv').disabled = !env.size;
+  tabsVisible();
   $('noiseBox').hidden = !sensed;
   const noiseOk = !!rxChar && !!info && (info.sensors & 2) > 0;
   $('calRef').disabled = $('calBtn').disabled = $('warnDb').disabled = !noiseOk;
@@ -1577,7 +1695,8 @@ function renderSenseTiles() {
   const tiles = [
     ['CHIP TEMP', temp ? fmtC(temp.v) : '–', temp ? temp.s : '', false],
     ['NOISE', nz ? fmtDb(nz.db) : '–', `${nz ? nz.s + ' · ' : ''}warns at ${noise.warnDb}`, nz && nz.db >= noise.warnDb],
-    ['AROUND', lastW ? lastW.n : '–', lastW ? `${lastW.near} close · ${ago(lastW.t)}` : 'after the next gesture', false],
+    hasKinds(lastW) ? ['PEOPLE AROUND', lastW.phones, `${lastW.phonesNear} close · ${lastW.n} devices · ${ago(lastW.t)}`, false]
+      : ['AROUND', lastW ? lastW.n : '–', lastW ? `${lastW.near} close · ${ago(lastW.t)}` : 'after the next gesture', false],
     ['WORN', wornV, wornS, false],
     ['ON EAR TODAY', known ? hm(on) : '–', known ? `off = ${wearCfg.idle} min still` : '', false],
     ['DOSE TODAY', lx == null ? '–' : fmtDb(lx), 'LEX,8h · EU 80/85', lx != null && lx >= 85],
@@ -1586,9 +1705,7 @@ function renderSenseTiles() {
 }
 
 function renderSensors(R, dated) {
-  const box = $('senseBox');
-  box.hidden = !hasSensors();
-  if (box.hidden) { TIPS.wit = TIPS.noise = TIPS.temp = TIPS.worn = []; return; }
+  if (!hasSensors()) { TIPS.wit = TIPS.noise = TIPS.temp = TIPS.worn = []; return; }
   const sd = sensorData(R);
   const B = binsOf(R);
   const label = R.days === 1 ? `${WDN[kWd(R.from)]} ${kDate(R.from)}` : `${kDate(R.from)} – ${kDate(R.to)}`;
@@ -1596,21 +1713,26 @@ function renderSensors(R, dated) {
   // WITNESS
   const ws = sd.wits.filter((w) => !(w.flags & 1));
   const busy = sd.wits.length - ws.length;
-  const nWit = ws.length, ns = ws.map((w) => w.n), close = ws.map((w) => w.near);
-  const most = ws.reduce((m, w) => (!m || w.n > m.n ? w : m), null);
-  const alone = ws.filter((w) => w.near === 0).length, tagged = ws.filter((w) => w.tags > 0).length;
+  const nWit = ws.length;
+  const kinded = ws.filter(hasKinds), byPeople = kinded.length > 0;   // fw ≥ 2.0 counts people (phones)
+  const pv = (w) => (hasKinds(w) ? w.phones : w.n), cv = (w) => (hasKinds(w) ? w.phonesNear : w.near);
+  const base = byPeople ? kinded : ws;
+  const most = base.reduce((m, w) => (!m || pv(w) > pv(m) ? w : m), null);
+  const alone = base.filter((w) => cv(w) === 0).length, tagged = ws.filter((w) => w.tags > 0).length;
+  const at = (w) => (R.days === 1 ? hhmm(w.t) : kShort(P(w.t).key) + ' ' + hhmm(w.t));
   $('witTiles').innerHTML = [
-    ['WITNESSED', nWit, `of ${dated.length} gestures`],
-    ['AROUND', nWit ? median(ns) : '–', 'median heard'],
-    ['CLOSE', nWit ? median(close) : '–', 'median ≈ 1–2 m'],
-    ['MOST', most ? most.n : '–', most ? `${R.days === 1 ? hhmm(most.t) : kShort(P(most.t).key) + ' ' + hhmm(most.t)}` : ''],
-    ['NOBODY CLOSE', nWit ? alone : '–', nWit ? `${Math.round((alone / nWit) * 100)} % of gestures` : ''],
-    ['TAGS NEARBY', nWit ? tagged : '–', 'gestures with a tracker'],
+    byPeople ? ['PEOPLE', median(kinded.map((w) => w.phones)), 'median per press (phones)'] : ['AROUND', nWit ? median(ws.map((w) => w.n)) : '–', 'median devices heard'],
+    byPeople ? ['CLOSE', median(kinded.map((w) => w.phonesNear)), 'people ≈ 1–2 m, median'] : ['CLOSE', nWit ? median(ws.map((w) => w.near)) : '–', 'median ≈ 1–2 m'],
+    ['DEVICES', nWit ? median(ws.map((w) => w.n)) : '–', `median per press · ${nWit} of ${dated.length} witnessed`],
+    [byPeople ? 'MOST PEOPLE' : 'MOST', most ? pv(most) : '–', most ? at(most) : ''],
+    [byPeople ? 'NOBODY CLOSE' : 'NOTHING CLOSE', base.length ? alone : '–', base.length ? `${Math.round((alone / base.length) * 100)} % of presses` : ''],
+    ['TAGS NEARBY', nWit ? tagged : '–', 'presses with a tracker'],
   ].map(([l, v, s]) => `<div><span>${l}</span><b>${esc(v)}</b><small>${esc(s)}</small></div>`).join('');
   // one column per press: grey = devices heard, white = of those, close
   const MAXP = 150;
   const all = sd.wits, shownW = all.slice(-MAXP);
-  $('witTitle').textContent = `WITNESS — every press: devices heard, of them close (white)` + (all.length > MAXP ? ` · last ${MAXP} of ${all.length}` : '');
+  $('witTitle').textContent = (byPeople ? 'WITNESS — every press: people (one phone = one person), close in white'
+    : 'WITNESS — every press: devices heard, of them close (white)') + (all.length > MAXP ? ` · last ${MAXP} of ${all.length}` : '');
   if (!all.length) { $('witChart').innerHTML = '<div class="empty">no witness in this range</div>'; $('witNote').textContent = ''; TIPS.wit = []; }
   else {
     const evOf = new Map();
@@ -1622,18 +1744,25 @@ function renderSensors(R, dated) {
       const e = w.log === logId ? evOf.get(w.g) : null;
       const head = `${WDN[kWd(P(w.t).key)]} ${P(w.t).date} ${P(w.t).time}${e ? `  ${e.sym}  ${meanings[e.sym] || BY_CODE[e.code].name}` : ''}`;
       if (w.flags & 1) return { v: 0, label: head, rows: [{ v: '–', label: 'radio busy, no listen' }] };
-      const rows = [{ v: w.n, label: 'devices heard' }, { v: w.near, label: 'close (≈ 1–2 m)' }];
+      const rows = hasKinds(w) ? kindRows(w) : [{ v: w.n, label: 'devices heard' }, { v: w.near, label: 'close (≈ 1–2 m)' }];
       if (w.max > -128 && w.n) rows.push({ v: w.max + ' dBm', label: 'strongest' });
       for (const [m, n] of makers(w)) rows.push({ v: n, label: m });
-      if (w.tags) rows.push({ v: w.tags, label: w.tags > 1 ? 'tracking tags' : 'tracking tag' });
+      if (!hasKinds(w) && w.tags) rows.push({ v: w.tags, label: w.tags > 1 ? 'tracking tags' : 'tracking tag' });
       if (w.l) rows.push({ v: fmtDb(dbOf(w.l)), label: 'loudness' });
       if (w.temp != null) rows.push({ v: fmtC(w.temp), label: 'chip' });
-      return { v: w.n, v2: w.near, label: head, rows };
+      return byPeople ? { v: hasKinds(w) ? w.phones : 0, v2: hasKinds(w) ? w.phonesNear : 0, label: head, rows } : { v: w.n, v2: w.near, label: head, rows };
     }), { ticks, aria: 'devices heard at each press' });
     const tot = ws.reduce((s, w) => s + w.n, 0) || 1, sum = (k) => ws.reduce((s, w) => s + (w[k] || 0), 0);
     const other = tot - sum('apple') - sum('google') - sum('microsoft') - sum('samsung');
     const pc = (v) => `${Math.round((v / tot) * 100)} %`;
-    $('witNote').textContent = `of everything heard: Apple ${pc(sum('apple'))} · Google ${pc(sum('google'))} · Microsoft ${pc(sum('microsoft'))} · ` +
+    let kindsNote = '';
+    if (byPeople) {
+      const kt = kinded.reduce((s, w) => s + w.n, 0) || 1, ks = (k) => kinded.reduce((s, w) => s + (w[k] || 0), 0), kp = (v) => `${Math.round((v / kt) * 100)} %`;
+      kindsNote = `devices heard: phones ${kp(ks('phones'))} · watches ${kp(ks('watches'))} · earbuds/headphones ${kp(ks('audio'))} · ` +
+        `computers ${kp(ks('computers'))} · TV/home ${kp(ks('home'))} · tags ${kp(ks('tags'))} · other ${kp(kinded.reduce((s, w) => s + otherOf(w), 0))}. ` +
+        'People = phones: iPhones are counted reliably, most Android phones send nothing while idle — a lower bound. Makers: ';
+    } else kindsNote = 'Of everything heard: ';
+    $('witNote').textContent = kindsNote + `Apple ${pc(sum('apple'))} · Google ${pc(sum('google'))} · Microsoft ${pc(sum('microsoft'))} · ` +
       `Samsung ${pc(sum('samsung'))} · other ${pc(Math.max(0, other))} · ${pc(sum('named'))} sent a name` +
       (busy ? ` · ${busy} listens failed (radio busy)` : '') + ' · counts only: no address, name or content is kept';
   }
@@ -1719,8 +1848,31 @@ function renderSensors(R, dated) {
   }
 }
 
+// Device kinds (fw ≥ 2.0). One phone = one person: iPhones are seen reliably, most Android phones stay
+// silent while idle, so "people" is a lower bound.
+const hasKinds = (w) => w && w.phones != null;
+const otherOf = (w) => Math.max(0, w.n - w.phones - w.watches - w.audio - w.computers - w.home - w.tags);
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const KINDS = [['watches', 'watch', 'watches'], ['audio', 'earbuds / headphones', 'earbuds / headphones'], ['computers', 'computer', 'computers'],
+  ['home', 'TV / speaker / console', 'TVs / speakers / consoles'], ['tags', 'tracking tag', 'tracking tags']];
+function kindRows(w) {   // tooltip rows
+  const rows = [{ v: w.phones, label: 'people (phones)' }, { v: w.phonesNear, label: 'of them close (≈ 1–2 m)' }];
+  for (const [k, one, many] of KINDS) if (w[k]) rows.push({ v: w[k], label: w[k] === 1 ? one : many });
+  if (otherOf(w)) rows.push({ v: otherOf(w), label: 'other / unknown' });
+  rows.push({ v: w.n, label: 'devices in all' });
+  return rows;
+}
 function witText(w) {
   if (w.flags & 1) return 'radio busy — no witness';
+  if (hasKinds(w)) {
+    const parts = [`${plural(w.phones, 'person', 'people')}${w.phonesNear ? ` (${w.phonesNear} close)` : ''}`];
+    for (const [k, one, many] of KINDS) if (w[k]) parts.push(plural(w[k], one, many));
+    if (otherOf(w)) parts.push(`${otherOf(w)} other`);
+    parts.push(`${w.n} devices`);
+    if (w.l) parts.push(fmtDb(dbOf(w.l)));
+    if (w.temp != null) parts.push(fmtC(w.temp));
+    return parts.join(' · ');
+  }
   const parts = [`${w.n} around`, `${w.near} close`];
   if (w.max > -128 && w.n) parts.push(`${w.max} dBm`);
   const mk = makers(w);
@@ -1909,9 +2061,11 @@ async function fetchEnv(from) {
   await send('E' + from);
 }
 function setConnected(on) {
-  $('state').textContent = on ? `connected: ${device.name || 'EARLOG'} — gestures appear live` : 'not connected — hold the button 5 s, then CONNECT';
+  $('state').textContent = on ? `connected · ${device.name || 'EARLOG'}` : 'hold the earring button 5 s, then CONNECT';
   $('state').className = on ? 'on' : '';
   $('connect').textContent = on ? 'DISCONNECT' : 'CONNECT';
+  const nowTab = document.querySelector('#tabs [data-tab="now"]');
+  if (nowTab) nowTab.classList.toggle('dot', on);
   $('end').disabled = !on;
   $('all').disabled = !on;
   $('resetAll').disabled = !on;
@@ -2019,7 +2173,8 @@ async function exportEvents() {
   const witOf = new Map();
   for (const r of env.values()) if (r.k === 'W' && r.log === logId) witOf.set(r.g, r);
   const lines = ['event,local_date,local_time,weekday,utc_iso,gesture,pattern,meaning,quality,first_seq,last_seq,duration_ms' +
-    (sensed ? ',devices_around,close,strongest_dbm,apple,google,microsoft,samsung,named,tags,loudness_db,chip_temp_c' : '')];
+    (sensed ? ',devices_around,close,strongest_dbm,apple,google,microsoft,samsung,named,tags,loudness_db,chip_temp_c,' +
+      'people_phones,people_close,watches,earbuds_headphones,computers,tv_home,other_unknown' : '')];
   buildEvents().forEach((e, i) => {
     const p = e.t ? P(e.t) : null;
     const row = [i + 1, p ? p.date : '', p ? p.time : '', p ? WDN[p.wd] : '', e.t ? new Date(e.t * 1000).toISOString() : '',
@@ -2028,6 +2183,7 @@ async function exportEvents() {
       const w = witOf.get(e.first), ok = w && !(w.flags & 1);
       row.push(...(ok ? [w.n, w.near, w.max > -128 ? w.max : '', w.apple, w.google, w.microsoft, w.samsung, w.named, w.tags,
         w.l ? dbOf(w.l).toFixed(1) : '', w.temp != null ? w.temp.toFixed(1) : ''] : new Array(11).fill('')));
+      row.push(...(ok && hasKinds(w) ? [w.phones, w.phonesNear, w.watches, w.audio, w.computers, w.home, otherOf(w)] : new Array(7).fill('')));
     }
     lines.push(row.map(csvCell).join(','));
   });
@@ -2047,7 +2203,8 @@ async function exportRaw() {
 async function exportSensors() {
   wearStates();
   const lines = ['kind,local_date,local_time,utc_iso,quality,loudness_db,chip_temp_c,moved,turn_class,worn,led_warnings,' +
-    'devices_around,close,strongest_dbm,apple,google,microsoft,samsung,named,tags,gesture_seq,earring_series,record_seq'];
+    'devices_around,close,strongest_dbm,apple,google,microsoft,samsung,named,tags,gesture_seq,earring_series,record_seq,' +
+    'people_phones,people_close,watches,earbuds_headphones,computers,tv_home,other_unknown'];
   const rows = [];
   const blank = (n) => new Array(n).fill('');
   for (const r of env.values()) {
@@ -2057,14 +2214,15 @@ async function exportSensors() {
         if (!l && c == null && m == null) continue;
         rows.push({ t: r.t + (i + 1) * r.slot, c: ['minute', r.q, l ? dbOf(l).toFixed(1) : '', c != null ? c.toFixed(1) : '',
           m != null ? ((m & 8) ? 1 : 0) : '', m != null ? m & 7 : '', w == null ? '' : w, i === 14 && r.warn ? r.warn : '',
-          ...blank(9), '', r.id, r.seq] });
+          ...blank(9), '', r.id, r.seq, ...blank(7)] });
       }
-      if (!r.c && (r.temp != null || r.warn)) rows.push({ t: r.t + 15 * r.slot, c: ['temperature', r.q, '', r.temp != null ? r.temp.toFixed(1) : '', '', '', '', r.warn || 0, ...blank(9), '', r.id, r.seq] });
+      if (!r.c && (r.temp != null || r.warn)) rows.push({ t: r.t + 15 * r.slot, c: ['temperature', r.q, '', r.temp != null ? r.temp.toFixed(1) : '', '', '', '', r.warn || 0, ...blank(9), '', r.id, r.seq, ...blank(7)] });
     } else {
       const ok = !(r.flags & 1);
       rows.push({ t: r.t, c: ['witness', r.q, r.l ? dbOf(r.l).toFixed(1) : '', r.temp != null ? r.temp.toFixed(1) : '', '', '', '', '',
         ok ? r.n : '', ok ? r.near : '', ok && r.max > -128 ? r.max : '', ok ? r.apple : '', ok ? r.google : '', ok ? r.microsoft : '',
-        ok ? r.samsung : '', ok ? r.named : '', ok ? r.tags : '', r.g, r.id, r.seq] });
+        ok ? r.samsung : '', ok ? r.named : '', ok ? r.tags : '', r.g, r.id, r.seq,
+        ...(ok && hasKinds(r) ? [r.phones, r.phonesNear, r.watches, r.audio, r.computers, r.home, otherOf(r)] : blank(7))] });
     }
   }
   rows.sort((a, b) => a.t - b.t);
@@ -2121,8 +2279,7 @@ async function restoreBackup(fileObj) {
   if (!payload) {
     log(keys.length ? 'restore: wrong passphrase for this backup'
                     : 'restore: this backup was made with another passphrase — type it in the field under RESTORE BACKUP, then choose the file again');
-    $('dataBox').hidden = false;
-    $('resetBtn').classList.add('sel');
+    showTab('data');
     $('bpw').focus();
     return;
   }
@@ -2200,6 +2357,171 @@ twoTap($('resetAll'), () => {
   try { await send('WIPE'); } catch (e) { wipePending = null; log('error: ' + e.message); }
 });
 
+// ── tabs and layout ──────────────────────────────────────────────
+// One category on screen at a time, chosen in the bar at the bottom. Hold a tab, or a section's title, for
+// half a second (finger still), then drag: the order changes and is kept in this browser (nothing personal).
+const TABS = ['now', 'gestures', 'events', 'witness', 'senses', 'data'];
+const FILTER_TABS = ['gestures', 'events', 'witness', 'senses'];   // the range and gesture filters apply here
+const SENSOR_TABS = ['witness', 'senses'];                         // only with a sensor earring
+const layout = Object.assign({ tabs: null, cards: {} }, store.get('earlog-layout', {}));
+const tabBtn = (t) => document.querySelector(`#tabs [data-tab="${t}"]`);
+const DEFAULT_LAYOUT = {
+  tabs: [...document.querySelectorAll('#tabs button')].map((b) => b.dataset.tab),
+  cards: Object.fromEntries([...document.querySelectorAll('.pane')].map((p) => [p.dataset.tab, [...p.querySelectorAll(':scope > .card')].map((c) => c.dataset.card)])),
+};
+function showTab(t) {
+  if (!TABS.includes(t) || tabBtn(t).hidden) t = 'now';
+  view.tab = t;
+  store.set('earlog-view', view);
+  for (const p of document.querySelectorAll('.pane')) p.hidden = p.dataset.tab !== t;
+  for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('sel', b.dataset.tab === t);
+  $('filterBox').hidden = !FILTER_TABS.includes(t);
+  hideTip();
+  scrollTo(0, 0);
+}
+function tabsVisible() {
+  const s = hasSensors();
+  for (const t of SENSOR_TABS) tabBtn(t).hidden = !s;
+  if (tabBtn(view.tab || 'now').hidden) showTab('now');
+}
+function applyLayout(l) {
+  const nav = $('tabs');
+  const tabOrder = Array.isArray(l.tabs) ? l.tabs : [];
+  for (const t of tabOrder) { const b = tabBtn(t); if (b) nav.append(b); }
+  for (const t of DEFAULT_LAYOUT.tabs) if (!tabOrder.includes(t)) nav.append(tabBtn(t));   // new in a later version: at the end
+  for (const p of document.querySelectorAll('.pane')) {
+    const order = Array.isArray(l.cards[p.dataset.tab]) ? l.cards[p.dataset.tab] : [];
+    const card = (id) => p.querySelector(`:scope > .card[data-card="${id}"]`);
+    for (const id of order) { const c = card(id); if (c) p.append(c); }
+    for (const id of DEFAULT_LAYOUT.cards[p.dataset.tab] || []) if (!order.includes(id)) p.append(card(id));
+  }
+}
+function saveLayout() {
+  layout.tabs = [...$('tabs').children].map((b) => b.dataset.tab);
+  for (const p of document.querySelectorAll('.pane')) layout.cards[p.dataset.tab] = [...p.querySelectorAll(':scope > .card')].map((c) => c.dataset.card);
+  store.set('earlog-layout', layout);
+}
+let hintT = null;
+function hint(text, ms = 3500) {
+  const h = $('hint');
+  h.textContent = text;
+  h.hidden = false;
+  clearTimeout(hintT);
+  hintT = setTimeout(() => { h.hidden = true; }, ms);
+}
+
+// Long press to lift, drag along one axis, let go to drop. box = the container of the items;
+// itemOf(target) = the item a press on target would move, or null.
+let sorting = null;   // the drag going on, if any
+function sortable(box, itemOf, axis, done, hooks = {}) {
+  let timer = null, press = null, justDropped = false;
+  const pos = (e) => (axis === 'x' ? e.clientX : e.clientY);
+  const cancel = () => { clearTimeout(timer); timer = null; press = null; };
+  const place = (e) => {   // the item follows the finger; neighbours it passes swap places with it
+    const st = sorting;
+    for (let k = 0; k < 20; k++) {
+      const r = st.item.getBoundingClientRect();
+      const base = (axis === 'x' ? r.left : r.top) - st.t;   // where it sits without the shift
+      st.t = pos(e) - st.grab - base;
+      st.item.style.transform = axis === 'x' ? `translateX(${st.t}px)` : `translateY(${st.t}px)`;
+      const list = [...box.children].filter((c) => itemOf(c) === c && !c.hidden);
+      const i = list.indexOf(st.item), v = st.item.getBoundingClientRect();
+      const next = list[i + 1], prev = list[i - 1];
+      const mid = (n) => { const q = n.getBoundingClientRect(); return axis === 'x' ? q.left + q.width / 2 : q.top + q.height / 2; };
+      if (next && (axis === 'x' ? v.right : v.bottom) > mid(next)) box.insertBefore(next, st.item);
+      else if (prev && (axis === 'x' ? v.left : v.top) < mid(prev)) box.insertBefore(st.item, prev);
+      else break;
+    }
+  };
+  box.addEventListener('pointerdown', (e) => {
+    justDropped = false;   // a new touch: its tap counts again
+    if (e.button > 0 || sorting) return;
+    const item = itemOf(e.target);
+    if (!item) return;
+    press = { item, x: e.clientX, y: e.clientY, id: e.pointerId };
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      timer = null;
+      if (!press) return;
+      if (hooks.lift) hooks.lift(press.item, press);
+      const r = press.item.getBoundingClientRect();
+      sorting = { item: press.item, t: 0, grab: (axis === 'x' ? press.x - r.left : press.y - r.top) };
+      press.item.classList.add('lift');
+      box.classList.add('sorting');
+      try { box.setPointerCapture(press.id); } catch (err) { /* not needed for mouse */ }
+      if (navigator.vibrate) navigator.vibrate(12);
+      hint('Drag to move · let go to drop', 2500);
+    }, 450);
+  });
+  box.addEventListener('pointermove', (e) => {
+    if (sorting && box.contains(sorting.item)) {
+      e.preventDefault();
+      place(e);
+      if (axis === 'y') {   // near the edge of the screen: scroll along
+        if (e.clientY < 70) scrollBy(0, -12);
+        else if (e.clientY > innerHeight - 120) scrollBy(0, 12);
+      }
+    } else if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) cancel();   // a scroll or a swipe
+  });
+  const end = () => {
+    cancel();
+    if (!sorting || !box.contains(sorting.item)) return;
+    const item = sorting.item;
+    item.style.transform = '';
+    item.classList.remove('lift');
+    box.classList.remove('sorting');
+    sorting = null;
+    if (hooks.drop) hooks.drop(item);
+    justDropped = true;   // swallow the click that ends this drag, nothing later
+    setTimeout(() => { justDropped = false; }, 600);
+    done();
+  };
+  box.addEventListener('pointerup', end);
+  box.addEventListener('pointercancel', end);
+  box.addEventListener('lostpointercapture', end);
+  box.addEventListener('click', (e) => { if (justDropped) { e.stopPropagation(); e.preventDefault(); } }, true);
+  box.addEventListener('contextmenu', (e) => { if (itemOf(e.target)) e.preventDefault(); });   // long press = ours, no menu
+}
+// while dragging, the page must not scroll under the finger (iOS starts no scroll if this is cancelled)
+document.addEventListener('touchmove', (e) => { if (sorting) e.preventDefault(); }, { passive: false });
+
+applyLayout(layout);
+sortable($('tabs'), (t) => (t && t.closest ? t.closest('#tabs > button') : null), 'x', saveLayout);
+for (const p of document.querySelectorAll('.pane')) {
+  sortable(p, (t) => {
+    if (!t || !t.closest) return null;
+    if (t.classList && t.classList.contains('card')) return t.parentElement === p ? t : null;   // a card itself (listing)
+    const h = t.closest('h2.ch');   // a press starts only on the title
+    const c = h && h.parentElement;
+    return c && c.classList.contains('card') && c.parentElement === p ? c : null;
+  }, 'y', saveLayout, {
+    // while moving, every section of the tab folds to its title: short distances, the whole order in view
+    lift(item, press) {
+      p.classList.add('compact');
+      const r = item.getBoundingClientRect();
+      scrollBy(0, r.top + 14 - press.y);   // its title stays under the finger
+    },
+    drop(item) {
+      p.classList.remove('compact');
+      const f = $('filterBox').hidden ? 0 : $('filterBox').getBoundingClientRect().height;
+      scrollTo(0, Math.max(0, item.getBoundingClientRect().top + scrollY - f - 4));
+    },
+  });
+}
+$('tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('#tabs > button');
+  if (!b) return;
+  showTab(b.dataset.tab);
+  render();
+});
+$('layoutReset').onclick = () => {
+  store.del('earlog-layout');
+  layout.tabs = null;
+  layout.cards = {};
+  applyLayout(DEFAULT_LAYOUT);
+  hint('Tabs and sections are back in their first order');
+};
+
 // ── wiring the page ──────────────────────────────────────────────
 if (!navigator.bluetooth) { $('nobt').style.display = 'block'; $('connect').disabled = true; }
 $('gap').value = settings.gap;
@@ -2245,11 +2567,6 @@ $('chips').onclick = (ev) => {
   view.off = view.off.includes(c) ? view.off.filter((x) => x !== c) : view.off.concat(c);
   store.set('earlog-view', view);
   render();
-};
-$('resetBtn').onclick = () => {   // opens / closes the reset panel right under the buttons
-  const box = $('dataBox');
-  box.hidden = !box.hidden;
-  $('resetBtn').classList.toggle('sel', !box.hidden);
 };
 $('connect').onclick = connect;
 $('export').onclick = exportEvents;
@@ -2298,6 +2615,8 @@ $('end').onclick = () => send('Z');
 let resizeT = null;
 addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(render, 150); });
 setInterval(() => { if (document.visibilityState === 'visible' && !(document.activeElement && document.activeElement.tagName === 'INPUT')) render(); }, 30000);
+tabsVisible();
+showTab(view.tab);
 render();
 boot();
 </script>
