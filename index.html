@@ -6,7 +6,7 @@
 <!-- Privacy guarantee anyone can check: connect-src 'none' blocks every network request this page could make,
      so press data cannot leave it except as files the wearer saves. The script hash is updated by
      tools/csp_hash.py after every edit of the script (otherwise the browser refuses to run it). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-js7RsWjqYkx0y1nCHHOl/s0wfSSFOkC/QHBG9Y0fh+0='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-8h6pO/D2eJekabctH65GFmFQF6hFz4K6+9toST1pXR4='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0a0a0a">
 <title>EARLOG — receiver</title>
@@ -141,6 +141,14 @@
   #live .lp.first .w { font-size:15px; }
   #live .lp.first .t, #live .lp.first .sym { color:var(--hot); }
   .tiles b.hot { color:var(--hot); }
+  .rawtab { overflow-x:auto; padding:4px 0 10px; -webkit-overflow-scrolling:touch; }
+  .rawtab table { border-collapse:collapse; font-size:11px; font-variant-numeric:tabular-nums; min-width:100%; }
+  .rawtab th, .rawtab td { padding:4px 7px; text-align:right; white-space:nowrap; border-bottom:1px solid var(--line); }
+  .rawtab th { color:var(--dim); font-weight:normal; letter-spacing:.06em; position:sticky; top:0; background:var(--bg); }
+  .rawtab td:first-child, .rawtab th:first-child { text-align:left; position:sticky; left:0; background:var(--bg); padding-left:16px; }
+  .rawtab td.g { text-align:left; letter-spacing:.12em; }
+  .rawtab td.z { color:#3a3a3a; }
+  .rawtab .more { padding:8px 16px; }
   .more { margin:10px 16px; }
   details { border-top:1px solid var(--line); }
   summary { padding:12px 16px; cursor:pointer; color:var(--dim); font-size:11px; letter-spacing:.16em; }
@@ -206,7 +214,7 @@
   <div class="hd">
     <div>
       <h1>EARLOG / RECEIVER</h1>
-      <div id="state">hold the earring button 5 s, then CONNECT</div>
+      <div id="state">click, then hold the earring button 5 s, then CONNECT</div>
     </div>
     <button id="connect" class="hot">CONNECT</button>
   </div>
@@ -295,9 +303,9 @@
 <section class="pane" data-tab="witness" hidden>
   <section class="card" data-card="witness">
     <h2 class="ch" id="witTitle">WITNESS</h2>
-    <div class="tiles t3" id="witTiles"></div>
     <div class="chart" id="witChart"></div>
     <div class="note" id="witNote"></div>
+    <div class="rawtab" id="witTable"></div>
   </section>
 </section>
 
@@ -364,6 +372,17 @@
       <label>&nbsp;<button id="calBtn" disabled>MEASURE + SET</button></label>
       <label>LED warning at (dB, 60–120)<input id="warnDb" type="number" min="60" max="120" step="1" disabled></label>
       <label>not worn after this many still minutes (page only)<input id="idleMin" type="number" min="3" max="120" step="1"></label>
+    </div>
+    <div class="reset">
+      <div class="rrow">
+        <button id="silenceBtn" disabled>MEASURE SILENCE</button>
+        <span class="rnote" id="floorNote">In a quiet room, 4 s: the earring learns its own electrical noise and takes it off
+          every reading (old ones too). Do this first, then MEASURE + SET.</span>
+      </div>
+      <div class="rrow">
+        <button id="micBtn" disabled>MIC CHECK</button>
+        <span class="rnote" id="micNote">What the microphone line looks like — send me this line if the dB look wrong.</span>
+      </div>
     </div>
     <div class="note" id="calNote">Hold the earring next to the phone running a dB meter app (A-weighted, slow). Play
       something steady and loud — music at 75–90 dB works best. Type what the app shows, press MEASURE + SET. The new
@@ -537,7 +556,7 @@ let conns = [];   // {t, name, mv, count, saved, ignored, power, fw}
 let env = new Map(), envMonths = new Map();
 const envDirty = new Set();
 // Loudness is stored raw (dBFS + 120); this calibration turns it into dB, for old readings as well.
-const noise = Object.assign({ cal10: 1276, warnDb: 85 }, store.get('earlog-noise', {}));
+const noise = Object.assign({ cal10: 1276, warnDb: 85, floor: 0 }, store.get('earlog-noise', {}));
 const wearCfg = Object.assign({ idle: 10 }, store.get('earlog-wear', {}));
 let envVer = 0;   // bumps on every change of the sensor records (wear states are worked out again)
 
@@ -735,7 +754,15 @@ function addEnv(f) {
         phones: +f[17], phonesNear: +f[18], watches: +f[19], audio: +f[20], computers: +f[21], home: +f[22] }));
   }
 }
-const dbOf = (lvl) => (lvl ? lvl - 120 + noise.cal10 / 10 : null);   // stored byte → calibrated dB
+// The microphone line's own electrical noise (measured in silence, fw ≥ 2.1) is taken off as power;
+// readings at or under it come out 10 dB under it. Stored bytes stay raw, so this applies to old readings too.
+function corrLvl(lvl) {
+  const f = noise.floor || 0;
+  if (!f || !lvl) return lvl;
+  const p = Math.pow(10, lvl / 10) - Math.pow(10, f / 10), m = Math.pow(10, (f - 10) / 10);
+  return 10 * Math.log10(p > m ? p : m);
+}
+const dbOf = (lvl) => (lvl ? corrLvl(lvl) - 120 + noise.cal10 / 10 : null);   // stored byte → calibrated dB
 const hasSensors = () => (info && info.sensors > 0) || env.size > 0;
 // ── LIVE (fw ≥ 1.9): loudness 4× a second while connected, and every press with its witness ──
 const LIVE_S = 120;              // the line shows the last 2 minutes
@@ -838,10 +865,11 @@ function lex8(rs) {
   for (const r of rs) e += r.slot * Math.pow(10, r.db / 10);
   return 10 * Math.log10(e / 28800);
 }
-function setNoise(cal10, warnDb) {
+function setNoise(cal10, warnDb, floor) {
   if (!(cal10 >= 800 && cal10 <= 1800 && warnDb >= 60 && warnDb <= 120)) return;
   noise.cal10 = cal10;
   noise.warnDb = warnDb;
+  if (floor !== undefined && !isNaN(floor) && floor >= 0 && floor <= 119) noise.floor = floor;
   store.set('earlog-noise', noise);
   if (document.activeElement !== $('warnDb')) $('warnDb').value = warnDb;
 }
@@ -1246,6 +1274,8 @@ function render() {
   $('noiseBox').hidden = !sensed;
   const noiseOk = !!rxChar && !!info && (info.sensors & 2) > 0;
   $('calRef').disabled = $('calBtn').disabled = $('warnDb').disabled = !noiseOk;
+  $('silenceBtn').disabled = $('micBtn').disabled = !(noiseOk && info.floorOk) || !!silence;
+  renderFloorNote();
   $('backup').disabled = !KEY;
   $('restore').disabled = !KEY;
   $('lockBtn').disabled = !KEY;
@@ -1695,8 +1725,7 @@ function renderSenseTiles() {
   const tiles = [
     ['CHIP TEMP', temp ? fmtC(temp.v) : '–', temp ? temp.s : '', false],
     ['NOISE', nz ? fmtDb(nz.db) : '–', `${nz ? nz.s + ' · ' : ''}warns at ${noise.warnDb}`, nz && nz.db >= noise.warnDb],
-    hasKinds(lastW) ? ['PEOPLE AROUND', lastW.phones, `${lastW.phonesNear} close · ${lastW.n} devices · ${ago(lastW.t)}`, false]
-      : ['AROUND', lastW ? lastW.n : '–', lastW ? `${lastW.near} close · ${ago(lastW.t)}` : 'after the next gesture', false],
+    ['DEVICES', lastW ? lastW.n : '–', lastW ? `${lastW.near} close${hasKinds(lastW) ? ` · ${lastW.phones} phones` : ''} · ${ago(lastW.t)}` : 'after the next gesture', false],
     ['WORN', wornV, wornS, false],
     ['ON EAR TODAY', known ? hm(on) : '–', known ? `off = ${wearCfg.idle} min still` : '', false],
     ['DOSE TODAY', lx == null ? '–' : fmtDb(lx), 'LEX,8h · EU 80/85', lx != null && lx >= 85],
@@ -1710,61 +1739,29 @@ function renderSensors(R, dated) {
   const B = binsOf(R);
   const label = R.days === 1 ? `${WDN[kWd(R.from)]} ${kDate(R.from)}` : `${kDate(R.from)} – ${kDate(R.to)}`;
 
-  // WITNESS
+  // WITNESS — raw: what the radio heard at each press, no interpretation
   const ws = sd.wits.filter((w) => !(w.flags & 1));
   const busy = sd.wits.length - ws.length;
-  const nWit = ws.length;
-  const kinded = ws.filter(hasKinds), byPeople = kinded.length > 0;   // fw ≥ 2.0 counts people (phones)
-  const pv = (w) => (hasKinds(w) ? w.phones : w.n), cv = (w) => (hasKinds(w) ? w.phonesNear : w.near);
-  const base = byPeople ? kinded : ws;
-  const most = base.reduce((m, w) => (!m || pv(w) > pv(m) ? w : m), null);
-  const alone = base.filter((w) => cv(w) === 0).length, tagged = ws.filter((w) => w.tags > 0).length;
-  const at = (w) => (R.days === 1 ? hhmm(w.t) : kShort(P(w.t).key) + ' ' + hhmm(w.t));
-  $('witTiles').innerHTML = [
-    byPeople ? ['PEOPLE', median(kinded.map((w) => w.phones)), 'median per press (phones)'] : ['AROUND', nWit ? median(ws.map((w) => w.n)) : '–', 'median devices heard'],
-    byPeople ? ['CLOSE', median(kinded.map((w) => w.phonesNear)), 'people ≈ 1–2 m, median'] : ['CLOSE', nWit ? median(ws.map((w) => w.near)) : '–', 'median ≈ 1–2 m'],
-    ['DEVICES', nWit ? median(ws.map((w) => w.n)) : '–', `median per press · ${nWit} of ${dated.length} witnessed`],
-    [byPeople ? 'MOST PEOPLE' : 'MOST', most ? pv(most) : '–', most ? at(most) : ''],
-    [byPeople ? 'NOBODY CLOSE' : 'NOTHING CLOSE', base.length ? alone : '–', base.length ? `${Math.round((alone / base.length) * 100)} % of presses` : ''],
-    ['TAGS NEARBY', nWit ? tagged : '–', 'presses with a tracker'],
-  ].map(([l, v, s]) => `<div><span>${l}</span><b>${esc(v)}</b><small>${esc(s)}</small></div>`).join('');
-  // one column per press: grey = devices heard, white = of those, close
   const MAXP = 150;
   const all = sd.wits, shownW = all.slice(-MAXP);
-  $('witTitle').textContent = (byPeople ? 'WITNESS — every press: people (one phone = one person), close in white'
-    : 'WITNESS — every press: devices heard, of them close (white)') + (all.length > MAXP ? ` · last ${MAXP} of ${all.length}` : '');
-  if (!all.length) { $('witChart').innerHTML = '<div class="empty">no witness in this range</div>'; $('witNote').textContent = ''; TIPS.wit = []; }
+  const evOf = new Map();
+  for (const e of dated) evOf.set(e.first, e);
+  const evW = (w) => (w.log === logId ? evOf.get(w.g) : null);
+  $('witTitle').textContent = 'WITNESS — devices heard at every press, close (≈ 1–2 m) in white' + (all.length > MAXP ? ` · chart: last ${MAXP} of ${all.length}` : '');
+  if (!all.length) { $('witChart').innerHTML = '<div class="empty">no witness in this range</div>'; $('witNote').textContent = ''; $('witTable').innerHTML = ''; TIPS.wit = []; }
   else {
-    const evOf = new Map();
-    for (const e of dated) evOf.set(e.first, e);
     const when = (t) => (R.days === 1 ? P(t).time.slice(0, 5) : `${kShort(P(t).key)} ${P(t).time.slice(0, 5)}`);
-    const nt = Math.min(4, shownW.length), ticks = [];
-    for (let k = 0; k < nt; k++) { const i = nt === 1 ? 0 : Math.round((k * (shownW.length - 1)) / (nt - 1)); ticks.push([i, when(shownW[i].t)]); }
+    const nw = shownW.length, nt = nw >= 12 ? 4 : nw >= 6 ? 3 : Math.min(2, nw), ticks = [];   // labels never on neighbouring columns
+    for (let k = 0; k < nt; k++) { const i = nt === 1 ? 0 : Math.round((k * (nw - 1)) / (nt - 1)); ticks.push([i, when(shownW[i].t)]); }
     colChart('wit', $('witChart'), shownW.map((w) => {
-      const e = w.log === logId ? evOf.get(w.g) : null;
+      const e = evW(w);
       const head = `${WDN[kWd(P(w.t).key)]} ${P(w.t).date} ${P(w.t).time}${e ? `  ${e.sym}  ${meanings[e.sym] || BY_CODE[e.code].name}` : ''}`;
       if (w.flags & 1) return { v: 0, label: head, rows: [{ v: '–', label: 'radio busy, no listen' }] };
-      const rows = hasKinds(w) ? kindRows(w) : [{ v: w.n, label: 'devices heard' }, { v: w.near, label: 'close (≈ 1–2 m)' }];
-      if (w.max > -128 && w.n) rows.push({ v: w.max + ' dBm', label: 'strongest' });
-      for (const [m, n] of makers(w)) rows.push({ v: n, label: m });
-      if (!hasKinds(w) && w.tags) rows.push({ v: w.tags, label: w.tags > 1 ? 'tracking tags' : 'tracking tag' });
-      if (w.l) rows.push({ v: fmtDb(dbOf(w.l)), label: 'loudness' });
-      if (w.temp != null) rows.push({ v: fmtC(w.temp), label: 'chip' });
-      return byPeople ? { v: hasKinds(w) ? w.phones : 0, v2: hasKinds(w) ? w.phonesNear : 0, label: head, rows } : { v: w.n, v2: w.near, label: head, rows };
+      return { v: w.n, v2: w.near, label: head, rows: rawRows(w) };
     }), { ticks, aria: 'devices heard at each press' });
-    const tot = ws.reduce((s, w) => s + w.n, 0) || 1, sum = (k) => ws.reduce((s, w) => s + (w[k] || 0), 0);
-    const other = tot - sum('apple') - sum('google') - sum('microsoft') - sum('samsung');
-    const pc = (v) => `${Math.round((v / tot) * 100)} %`;
-    let kindsNote = '';
-    if (byPeople) {
-      const kt = kinded.reduce((s, w) => s + w.n, 0) || 1, ks = (k) => kinded.reduce((s, w) => s + (w[k] || 0), 0), kp = (v) => `${Math.round((v / kt) * 100)} %`;
-      kindsNote = `devices heard: phones ${kp(ks('phones'))} · watches ${kp(ks('watches'))} · earbuds/headphones ${kp(ks('audio'))} · ` +
-        `computers ${kp(ks('computers'))} · TV/home ${kp(ks('home'))} · tags ${kp(ks('tags'))} · other ${kp(kinded.reduce((s, w) => s + otherOf(w), 0))}. ` +
-        'People = phones: iPhones are counted reliably, most Android phones send nothing while idle — a lower bound. Makers: ';
-    } else kindsNote = 'Of everything heard: ';
-    $('witNote').textContent = kindsNote + `Apple ${pc(sum('apple'))} · Google ${pc(sum('google'))} · Microsoft ${pc(sum('microsoft'))} · ` +
-      `Samsung ${pc(sum('samsung'))} · other ${pc(Math.max(0, other))} · ${pc(sum('named'))} sent a name` +
+    $('witNote').textContent = `${ws.length} presses witnessed · ${dated.length} gestures in this range` +
       (busy ? ` · ${busy} listens failed (radio busy)` : '') + ' · counts only: no address, name or content is kept';
+    $('witTable').innerHTML = witTable(all, evW, R.days === 1);
   }
 
   // WORN
@@ -1848,39 +1845,66 @@ function renderSensors(R, dated) {
   }
 }
 
-// Device kinds (fw ≥ 2.0). One phone = one person: iPhones are seen reliably, most Android phones stay
-// silent while idle, so "people" is a lower bound.
+// Device kinds (fw ≥ 2.0): counts by what the advertisement says the device is. Raw counts, no
+// guess at people: many Android phones and most laptops send nothing while idle.
 const hasKinds = (w) => w && w.phones != null;
 const otherOf = (w) => Math.max(0, w.n - w.phones - w.watches - w.audio - w.computers - w.home - w.tags);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const KINDS = [['watches', 'watch', 'watches'], ['audio', 'earbuds / headphones', 'earbuds / headphones'], ['computers', 'computer', 'computers'],
   ['home', 'TV / speaker / console', 'TVs / speakers / consoles'], ['tags', 'tracking tag', 'tracking tags']];
-function kindRows(w) {   // tooltip rows
-  const rows = [{ v: w.phones, label: 'people (phones)' }, { v: w.phonesNear, label: 'of them close (≈ 1–2 m)' }];
-  for (const [k, one, many] of KINDS) if (w[k]) rows.push({ v: w[k], label: w[k] === 1 ? one : many });
-  if (otherOf(w)) rows.push({ v: otherOf(w), label: 'other / unknown' });
-  rows.push({ v: w.n, label: 'devices in all' });
+function rawRows(w) {   // tooltip rows: everything the record holds
+  const rows = [{ v: w.n, label: 'devices heard' }, { v: w.near, label: 'close (≈ 1–2 m)' }];
+  if (w.max > -128 && w.n) rows.push({ v: w.max + ' dBm', label: 'strongest' });
+  if (hasKinds(w)) {
+    rows.push({ v: w.phones, label: 'phones' }, { v: w.phonesNear, label: 'phones close' });
+    for (const [k, , many] of KINDS) rows.push({ v: w[k], label: many });
+    rows.push({ v: otherOf(w), label: 'other / unknown' });
+  } else rows.push({ v: w.tags, label: 'tracking tags' });
+  for (const [m, k] of [['Apple', 'apple'], ['Google', 'google'], ['Microsoft', 'microsoft'], ['Samsung', 'samsung']]) rows.push({ v: w[k], label: m });
+  rows.push({ v: w.named, label: 'sent a name' });
+  if (w.l) rows.push({ v: fmtDb(dbOf(w.l)), label: 'loudness' });
+  if (w.temp != null) rows.push({ v: fmtC(w.temp), label: 'chip' });
   return rows;
 }
 function witText(w) {
   if (w.flags & 1) return 'radio busy — no witness';
+  const parts = [plural(w.n, 'device', 'devices'), `${w.near} close`];
+  if (w.max > -128 && w.n) parts.push(`${w.max} dBm`);
   if (hasKinds(w)) {
-    const parts = [`${plural(w.phones, 'person', 'people')}${w.phonesNear ? ` (${w.phonesNear} close)` : ''}`];
+    parts.push(`${plural(w.phones, 'phone', 'phones')}${w.phonesNear ? ` (${w.phonesNear} close)` : ''}`);
     for (const [k, one, many] of KINDS) if (w[k]) parts.push(plural(w[k], one, many));
     if (otherOf(w)) parts.push(`${otherOf(w)} other`);
-    parts.push(`${w.n} devices`);
-    if (w.l) parts.push(fmtDb(dbOf(w.l)));
-    if (w.temp != null) parts.push(fmtC(w.temp));
-    return parts.join(' · ');
-  }
-  const parts = [`${w.n} around`, `${w.near} close`];
-  if (w.max > -128 && w.n) parts.push(`${w.max} dBm`);
+  } else if (w.tags) parts.push(plural(w.tags, 'tag', 'tags'));
   const mk = makers(w);
   if (mk.length) parts.push(mk.map(([m, n]) => `${m} ${n}`).join(' '));
-  if (w.tags) parts.push(`${w.tags} tag${w.tags > 1 ? 's' : ''}`);
   if (w.l) parts.push(fmtDb(dbOf(w.l)));
   if (w.temp != null) parts.push(fmtC(w.temp));
   return parts.join(' · ');
+}
+// One row per press, newest first. Scrolls sideways on the phone; the time column stays.
+const WIT_COLS = [['DEVICES', 'devices heard'], ['CLOSE', 'close, ≈ 1–2 m'], ['dBm', 'strongest signal'], ['PHONES', 'phones'],
+  ['PH. CLOSE', 'phones close'], ['WATCH', 'watches'], ['AUDIO', 'earbuds / headphones'], ['COMP', 'computers'], ['HOME', 'TV / speaker / console'],
+  ['TAGS', 'tracking tags'], ['OTHER', 'other / unknown'], ['APPLE', 'Apple'], ['GOOGLE', 'Google'], ['MSFT', 'Microsoft'], ['SAMSUNG', 'Samsung'],
+  ['NAMED', 'sent a name'], ['dB', 'loudness'], ['°C', 'chip temperature']];
+const WIT_MAXROWS = 300;
+function witTable(wits, evW, oneDay) {
+  const list = wits.slice().sort((a, b) => b.t - a.t || b.seq - a.seq);
+  const td = (v) => (v === '' || v == null ? '<td class="z">–</td>' : `<td${v === 0 ? ' class="z"' : ''}>${esc(v)}</td>`);
+  const rows = list.slice(0, WIT_MAXROWS).map((w) => {
+    const e = evW(w);
+    const tm = oneDay ? P(w.t).time : `${kShort(P(w.t).key)} ${P(w.t).time.slice(0, 5)}`;
+    const head = `<td>${esc(tm)}</td><td class="g">${esc(e ? e.sym : '')}</td>`;
+    if (w.flags & 1) return `<tr>${head}<td colspan="${WIT_COLS.length}" style="text-align:left" class="z">radio busy, no listen</td></tr>`;
+    const k = hasKinds(w);
+    const vals = [w.n, w.near, w.max > -128 && w.n ? w.max : '',
+      k ? w.phones : '', k ? w.phonesNear : '', k ? w.watches : '', k ? w.audio : '', k ? w.computers : '', k ? w.home : '',
+      w.tags, k ? otherOf(w) : '', w.apple, w.google, w.microsoft, w.samsung, w.named,
+      w.l ? Math.round(dbOf(w.l)) : '', w.temp != null ? w.temp.toFixed(1) : ''];
+    return `<tr>${head}${vals.map(td).join('')}</tr>`;
+  });
+  return `<table><thead><tr><th>TIME</th><th title="gesture">G</th>${WIT_COLS.map(([h, t]) => `<th title="${esc(t)}">${esc(h)}</th>`).join('')}</tr></thead>` +
+    `<tbody>${rows.join('')}</tbody></table>` +
+    (list.length > WIT_MAXROWS ? `<div class="note more">newest ${WIT_MAXROWS} of ${list.length} — SENSOR CSV (DATA tab) has all of them</div>` : '');
 }
 function witLine(w) { return w ? `<span class="w">${esc(witText(w))}</span>` : ''; }
 function renderEvents(evs) {
@@ -1945,8 +1969,8 @@ function onLine(line) {
                hrs: f[13] === undefined ? null : +f[13] };
       if (f[14] !== undefined) {   // fw ≥ 1.7: sensors
         Object.assign(info, { envId: f[14], envCount: +f[15], envFirst: +f[16], temp: t10(f[17]), tempT: nowS(),
-          sensors: +f[20] || 0 });
-        setNoise(+f[18], +f[19]);
+          sensors: +f[20] || 0, floorOk: f[21] !== undefined });   // fw ≥ 2.1: noise floor, MIC check
+        setNoise(+f[18], +f[19], f[21] === undefined ? undefined : +f[21]);   // f[21]: noise floor, fw ≥ 2.1
       }
       hiSeen = true;
       setLogId(info.logId);
@@ -1978,7 +2002,10 @@ function onLine(line) {
       addEnv(f);
       if (envFetching) { envFetching.n++; scheduleRender(); } else { render(); renderLive(); }
       break;
-    case 'LV': addLive(+f[1]); break;
+    case 'LV':
+      addLive(+f[1]);
+      if (silence && silence.skip-- <= 0) { silence.got.push(+f[1]); if (silence.got.length >= SILENCE_N) silenceDone(); }
+      break;
     case 'ENDE': {
       const asked = envFetching ? envFetching.from : null, n = envFetching ? envFetching.n : 0;
       envFetching = null;
@@ -1993,16 +2020,24 @@ function onLine(line) {
         info.temp = t10(f[1]); info.tempT = nowS(); info.lvl = +f[2]; info.lvlT = nowS();
         info.worn = f[5] === '1' ? 1 : f[5] === '0' ? 0 : null;   // fw ≥ 1.8
       }
-      setNoise(+f[3], +f[4]);
-      if (calPending != null && +f[2] > 0) {
-        const cal10 = Math.round(calPending * 10 - (+f[2] - 120) * 10);
+      setNoise(+f[3], +f[4], f[7] === undefined ? undefined : +f[7]);
+      if (calPending != null && +f[2] > 0 && noise.floor && +f[2] < noise.floor + 6) {
+        calPending = null;
+        log('too close to the earring\'s own noise to calibrate — play something louder (75–90 dB on the meter) and measure again');
+      } else if (calPending != null && +f[2] > 0) {
+        const cal10 = Math.round(calPending * 10 - (corrLvl(+f[2]) - 120) * 10);
         calPending = null;
         if (cal10 < 800 || cal10 > 1800) log(`calibration out of range (${(cal10 / 10).toFixed(1)}) — is the earring next to the meter?`);
         else { log(`calibrated: offset ${(cal10 / 10).toFixed(1)} dB`); send(`N${cal10},${noise.warnDb}`).catch((e) => log('error: ' + e.message)); }
       } else if (calPending != null) { calPending = null; log('no reading from the microphone — try again'); }
       render();
       break;
-    case 'NCFG': setNoise(+f[1], +f[2]); log(`noise on earring: offset ${(+f[1] / 10).toFixed(1)} dB, LED warning at ${f[2]} dB`); render(); break;
+    case 'NCFG':
+      setNoise(+f[1], +f[2], f[3] === undefined ? undefined : +f[3]);
+      log(`noise on earring: offset ${(+f[1] / 10).toFixed(1)} dB, LED warning at ${f[2]} dB` + (f[3] !== undefined ? `, floor ${+f[3] ? f[3] : 'not measured'}` : ''));
+      render();
+      break;
+    case 'MIC': micResult(f); break;
     case 'BAT':
       if (info) {
         info.mv = +f[1];
@@ -2049,6 +2084,8 @@ function send(cmd) {
   return p;
 }
 let hiSeen = false, envFetching = null, calPending = null;
+const SILENCE_N = 16;   // MEASURE SILENCE: live readings kept (≈ 4 s)
+let silence = null;
 const until = (ok, ms) => new Promise((res) => { const t0 = Date.now(); const k = setInterval(() => { if (ok() || Date.now() - t0 > ms) { clearInterval(k); res(ok()); } }, 50); });
 function envNext(id) {   // first sensor record this phone does not have yet
   let n = 0;
@@ -2061,7 +2098,7 @@ async function fetchEnv(from) {
   await send('E' + from);
 }
 function setConnected(on) {
-  $('state').textContent = on ? `connected · ${device.name || 'EARLOG'}` : 'hold the earring button 5 s, then CONNECT';
+  $('state').textContent = on ? `connected · ${device.name || 'EARLOG'}` : 'click, then hold the earring button 5 s, then CONNECT';
   $('state').className = on ? 'on' : '';
   $('connect').textContent = on ? 'DISCONNECT' : 'CONNECT';
   const nowTab = document.querySelector('#tabs [data-tab="now"]');
@@ -2073,6 +2110,8 @@ function setConnected(on) {
   renderLive();
   const noiseOk = on && info && (info.sensors & 2);
   $('calRef').disabled = $('calBtn').disabled = $('warnDb').disabled = !noiseOk;
+  if (!on && silence) { clearTimeout(silence.timer); silence = null; $('silenceBtn').textContent = 'MEASURE SILENCE'; }
+  $('silenceBtn').disabled = $('micBtn').disabled = !(noiseOk && info.floorOk);
 }
 async function connect() {
   if (device && device.gatt.connected) { device.gatt.disconnect(); return; }
@@ -2174,7 +2213,7 @@ async function exportEvents() {
   for (const r of env.values()) if (r.k === 'W' && r.log === logId) witOf.set(r.g, r);
   const lines = ['event,local_date,local_time,weekday,utc_iso,gesture,pattern,meaning,quality,first_seq,last_seq,duration_ms' +
     (sensed ? ',devices_around,close,strongest_dbm,apple,google,microsoft,samsung,named,tags,loudness_db,chip_temp_c,' +
-      'people_phones,people_close,watches,earbuds_headphones,computers,tv_home,other_unknown' : '')];
+      'phones,phones_close,watches,earbuds_headphones,computers,tv_home,other_unknown' : '')];
   buildEvents().forEach((e, i) => {
     const p = e.t ? P(e.t) : null;
     const row = [i + 1, p ? p.date : '', p ? p.time : '', p ? WDN[p.wd] : '', e.t ? new Date(e.t * 1000).toISOString() : '',
@@ -2204,7 +2243,7 @@ async function exportSensors() {
   wearStates();
   const lines = ['kind,local_date,local_time,utc_iso,quality,loudness_db,chip_temp_c,moved,turn_class,worn,led_warnings,' +
     'devices_around,close,strongest_dbm,apple,google,microsoft,samsung,named,tags,gesture_seq,earring_series,record_seq,' +
-    'people_phones,people_close,watches,earbuds_headphones,computers,tv_home,other_unknown'];
+    'phones,phones_close,watches,earbuds_headphones,computers,tv_home,other_unknown'];
   const rows = [];
   const blank = (n) => new Array(n).fill('');
   for (const r of env.values()) {
@@ -2586,6 +2625,55 @@ $('warnDb').onchange = async () => {
   if (!(w >= 60 && w <= 120)) { log('warning level out of range: 60–120 dB'); return; }
   try { await send(`N${noise.cal10},${w}`); } catch (e) { log('error: ' + e.message); }
 };
+// MEASURE SILENCE (fw ≥ 2.1): 16 live readings (4 s) with nothing to hear. Their power mean is the
+// microphone line's own electrical noise; the earring keeps it and takes it off every reading (the page
+// does the same for readings already stored). Sound during the 4 s shows as spread → not kept.
+function renderFloorNote() {
+  const f = noise.floor;
+  $('floorNote').textContent = f
+    ? `Floor: level ${f} — the earring's own noise would read ≈ ${fmtDb(f - 120 + noise.cal10 / 10)}; it is taken off every reading, ` +
+      'anything at or under it shows as quiet. Measure again any time, in a quiet room.'
+    : 'In a quiet room, 4 s: the earring learns its own electrical noise and takes it off every reading (old ones too). ' +
+      'Do this first, then MEASURE + SET.';
+}
+function silenceDone() {
+  const got = silence.got.filter((v) => v > 0);
+  clearTimeout(silence.timer);
+  silence = null;
+  $('silenceBtn').textContent = 'MEASURE SILENCE';
+  render();
+  if (got.length < SILENCE_N / 2) { log('silence: too few readings from the microphone — try again'); return; }
+  const srt = got.slice().sort((a, b) => a - b), med = srt[srt.length >> 1], hi = srt[srt.length - 1];
+  const fl = Math.round(10 * Math.log10(got.reduce((a, v) => a + Math.pow(10, v / 10), 0) / got.length));
+  if (hi - med > 8) { log(`silence: not quiet — readings ${srt[0]}–${hi}, something made a sound. Nothing changed; try again.`); return; }
+  if (fl < 1 || fl > 119) { log(`silence: level ${fl} out of range — nothing changed`); return; }
+  log(`silence: floor level ${fl} (readings ${srt[0]}–${hi}) — the earring's own noise ≈ ${fmtDb(fl - 120 + noise.cal10 / 10)} with the current offset`);
+  send(`N${noise.cal10},${noise.warnDb},${fl}`).catch((e) => log('error: ' + e.message));
+}
+$('silenceBtn').onclick = async () => {
+  if (silence || !rxChar) return;
+  silence = { got: [], skip: 2, timer: setTimeout(() => { if (silence) silenceDone(); }, 10000) };
+  $('silenceBtn').textContent = 'QUIET … 4 s';
+  $('silenceBtn').disabled = true;
+  log('measuring silence — keep the room quiet for 4 s');
+  try { await send('L1'); } catch (e) { clearTimeout(silence.timer); silence = null; $('silenceBtn').textContent = 'MEASURE SILENCE'; render(); log('error: ' + e.message); }
+};
+// MIC CHECK (fw ≥ 2.1): MIC,<bias mV>,<raw min>,<raw max>,<level single>,<level averaged>,<rms×10 single>,<rms×10 averaged>,<floor>
+function micResult(f) {
+  if (f[1] === 'none') { $('micNote').textContent = 'this earring has no microphone'; return; }
+  const bias = +f[1], lo = +f[2], hi = +f[3], l1 = +f[4], l8 = +f[5], r1 = +f[6] / 10, r8 = +f[7] / 10, fl = +f[8];
+  const why = [];
+  if (bias < 150) why.push('bias ≈ 0 V: the microphone is not powered or not connected (PC8 enable, PC9 data)');
+  else if (bias < 400 || bias > 900) why.push(`bias ${bias} mV is far from the ≈ 600 mV the microphone should sit at`);
+  if (lo <= 0 || hi >= 4095) why.push('the raw signal hits the end of the range — clipping, readings are not usable');
+  if (l1 && l8 && l1 - l8 >= 5) why.push(`averaging takes ${l1 - l8} dB off: most of what it hears is electrical noise, not sound — MEASURE SILENCE takes it off`);
+  else if (l1 && l8) why.push('averaging changes little: what it hears now is sound (or noise in the audio band)');
+  const line = f.join(',');
+  $('micNote').textContent = `bias ${bias} mV · raw ${lo}–${hi} · level ${l1} single / ${l8} averaged (≈ ${fmtDb(dbOf(l8))}) · ` +
+    `rms ${r1} / ${r8} counts · floor ${fl || 'not measured'} — ${why.join('; ')}.`;
+  log('mic check: ' + line);
+}
+$('micBtn').onclick = () => { $('micNote').textContent = 'checking …'; send('M').catch((e) => log('error: ' + e.message)); };
 $('calBtn').onclick = async () => {
   const ref = +$('calRef').value;
   if (!(ref >= 40 && ref <= 130)) { log('type what the dB meter shows (40–130), then MEASURE + SET'); return; }
