@@ -6,7 +6,7 @@
 <!-- Privacy guarantee anyone can check: connect-src 'none' blocks every network request this page could make,
      so press data cannot leave it except as files the wearer saves. The script hash is updated by
      tools/csp_hash.py after every edit of the script (otherwise the browser refuses to run it). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-8h6pO/D2eJekabctH65GFmFQF6hFz4K6+9toST1pXR4='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-S2b9T6iz0b6q3e1LEk2tqTLXLSvtXaxSoj9PgczC0JE='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0a0a0a">
 <title>EARLOG — receiver</title>
@@ -1982,6 +1982,10 @@ function onLine(line) {
           (info.pct != null && info.pct >= 0 ? ` · battery ${info.pct} %` : ''));
       if (f[8] !== undefined) setTiming(+f[8], +f[9]);
       if (info.ignored) log(`${info.ignored} unrecognised gestures ignored since the earring powered up`);
+      if (ledBlue(info.fw)) {   // nRF fw ≥ 1.2: blue LED while a phone is connected
+        $('state').textContent = `connected · ${info.name} · earring LED blue — END SESSION when done`;
+        log('earring LED: blue while this phone is connected · END SESSION (or closing the page) turns it off');
+      }
       render();
       break;
     case 'CFG': setTiming(+f[1], +f[2]); log(`timing on earring: long ≥ ${f[1]} ms, pause ≤ ${f[2]} ms`); break;
@@ -2054,7 +2058,10 @@ function onLine(line) {
         wipePending = null;
       }
       break;
-    case 'BYE': log('earring closed the session'); break;
+    case 'BYE':
+      log('earring closed the session');
+      if (info && ledBlue(info.fw)) $('state').textContent = `session closed · ${info.name} · earring LED off`;
+      break;
     default:    log(line);
   }
 }
@@ -2096,6 +2103,11 @@ async function fetchEnv(from) {
   if (!info || !info.sensors) return;
   envFetching = { from, n: 0 };
   await send('E' + from);
+}
+// nRF firmware 1.2 and later: LED orange while the earring waits for the phone, blue once connected.
+function ledBlue(fw) {
+  const m = /^(\d+)\.(\d+)-nrf$/.exec(fw || '');
+  return !!m && (+m[1] > 1 || (+m[1] === 1 && +m[2] >= 2));
 }
 function setConnected(on) {
   $('state').textContent = on ? `connected · ${device.name || 'EARLOG'}` : 'click, then hold the earring button 5 s, then CONNECT';
