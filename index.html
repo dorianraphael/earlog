@@ -6,7 +6,7 @@
 <!-- Privacy guarantee anyone can check: connect-src 'none' blocks every network request this page could make,
      so press data cannot leave it except as files the wearer saves. The script hash is updated by
      tools/csp_hash.py after every edit of the script (otherwise the browser refuses to run it). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-S2b9T6iz0b6q3e1LEk2tqTLXLSvtXaxSoj9PgczC0JE='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FD74nyZi0bt6MKXGZazPp+iEUihqZGEdlTLSZKlJYKY='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0a0a0a">
 <title>EARLOG — receiver</title>
@@ -400,10 +400,7 @@
         included. There is no recovery.<br>
         <b>3 · backup files you keep</b> — encrypted the same way. Save them in Files, iCloud Drive or on a computer.<br>
         This page cannot send anything over the internet: its security policy blocks every network request.
-        CSV exports are plain text — treat them like a diary.<br>
-        <b>Sensor earrings</b> also keep, the same way: per minute the chip temperature, one loudness number (never
-        sound) and whether it moved — from which the page works out when you wore it — and after each gesture how
-        many Bluetooth devices were around, counted by maker (never an address, a name or what they sent).
+        CSV exports are plain text — treat them like a diary.
       </div>
       <div class="rrow">
         <button id="lockBtn" disabled>LOCK</button>
@@ -451,8 +448,8 @@
   <button data-tab="now"><i>◉</i>NOW</button>
   <button data-tab="gestures"><i>•—</i>GESTURES</button>
   <button data-tab="events"><i>≡</i>EVENTS</button>
-  <button data-tab="witness"><i>◎</i>WITNESS</button>
-  <button data-tab="senses"><i>∿</i>SENSES</button>
+  <button data-tab="witness" hidden><i>◎</i>WITNESS</button>
+  <button data-tab="senses" hidden><i>∿</i>SENSES</button>
   <button data-tab="data"><i>⌸</i>DATA</button>
 </nav>
 <div id="hint" hidden></div>
@@ -763,7 +760,11 @@ function corrLvl(lvl) {
   return 10 * Math.log10(p > m ? p : m);
 }
 const dbOf = (lvl) => (lvl ? corrLvl(lvl) - 120 + noise.cal10 / 10 : null);   // stored byte → calibrated dB
-const hasSensors = () => (info && info.sensors > 0) || env.size > 0;
+// SIMPLE: the button-only page. No WITNESS, SENSES, live loudness or sensor settings, whatever earring
+// connects and whatever is stored; a sensor earring is treated as button-only (only H, T, D … are sent).
+// The full page with all of it is earlog_full.html.
+const SIMPLE = true;
+const hasSensors = () => !SIMPLE && ((info && info.sensors > 0) || env.size > 0);
 // ── LIVE (fw ≥ 1.9): loudness 4× a second while connected, and every press with its witness ──
 const LIVE_S = 120;              // the line shows the last 2 minutes
 let liveBuf = [], livePresses = [], liveTiles = 0;
@@ -782,7 +783,7 @@ function liveWitness(seq) {
 }
 function renderLive() {
   const el = $('live');
-  el.hidden = !(rxChar && info && info.sensors);
+  el.hidden = SIMPLE || !(rxChar && info && info.sensors);
   if (el.hidden) return;
   const lim = noise.warnDb;
   const last = liveBuf.length ? liveBuf[liveBuf.length - 1] : null;
@@ -1969,7 +1970,7 @@ function onLine(line) {
                hrs: f[13] === undefined ? null : +f[13] };
       if (f[14] !== undefined) {   // fw ≥ 1.7: sensors
         Object.assign(info, { envId: f[14], envCount: +f[15], envFirst: +f[16], temp: t10(f[17]), tempT: nowS(),
-          sensors: +f[20] || 0, floorOk: f[21] !== undefined });   // fw ≥ 2.1: noise floor, MIC check
+          sensors: SIMPLE ? 0 : +f[20] || 0, floorOk: f[21] !== undefined });   // fw ≥ 2.1: noise floor, MIC check
         setNoise(+f[18], +f[19], f[21] === undefined ? undefined : +f[21]);   // f[21]: noise floor, fw ≥ 2.1
       }
       hiSeen = true;
