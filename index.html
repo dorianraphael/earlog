@@ -6,169 +6,131 @@
 <!-- Privacy guarantee anyone can check: connect-src 'none' blocks every network request this page could make,
      so press data cannot leave it except as files the wearer saves. The script hash is updated by
      tools/csp_hash.py after every edit of the script (otherwise the browser refuses to run it). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FD74nyZi0bt6MKXGZazPp+iEUihqZGEdlTLSZKlJYKY='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MaMOXHInUBrao3ZlAzr1w5Co92IhRQfVwshZFKKCqY0='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0a0a0a">
-<title>EARLOG — receiver</title>
+<title>EARLOG</title>
 <style>
   :root {
     --bg:#0a0a0a; --fg:#d6d6d6; --dim:#6a6a6a; --line:#1f1f1f; --hot:#ff3b1f;
-    --grid:#1f1f1f; --axis:#383835; --track:#161616; --bar:#a8a8a8;
+    --grid:#1f1f1f; --axis:#383835; --track:#161616; --bar:#a8a8a8; --amber:#ffb000;
     /* No colour coding: gestures are told apart by their symbol and the name you gave them, nothing else. */
   }
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
-  body { margin:0 auto; max-width:980px; background:var(--bg); color:var(--fg); font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-         padding-bottom:calc(64px + env(safe-area-inset-bottom)); }
-  header { padding:calc(14px + env(safe-area-inset-top)) 16px 10px; border-bottom:1px solid var(--line); }
-  header .hd { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-  header .hd > div { min-width:0; }
-  header #connect { flex:none; }
-  /* tabs: one category on screen at a time */
-  .pane[hidden], #filterBox[hidden], .card[hidden] { display:none !important; }
-  .card { border-bottom:1px solid var(--line); padding-bottom:6px; }
-  h2.ch { display:flex; justify-content:space-between; gap:10px; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; cursor:grab; }
-  h2.ch::after { content:'≡'; color:#333; flex:none; }
-  .tabs { position:fixed; bottom:0; left:50%; transform:translateX(-50%); width:100%; max-width:980px; z-index:15; display:grid;
-          grid-auto-flow:column; grid-auto-columns:1fr; background:var(--bg); border-top:1px solid var(--line);
-          padding-bottom:env(safe-area-inset-bottom); touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
-  .tabs button { border:none; padding:9px 2px 10px; font-size:10px; letter-spacing:.06em; color:var(--dim); display:flex; flex-direction:column;
-                 align-items:center; gap:3px; position:relative; -webkit-touch-callout:none; min-width:0; overflow:hidden; }
-  .tabs button i { font-style:normal; font-size:15px; letter-spacing:0; line-height:1.1; }
-  .tabs button.sel { color:var(--fg); }
-  .tabs button.sel::before { content:''; position:absolute; top:-1px; left:22%; right:22%; height:2px; background:var(--fg); }
-  .tabs button.dot i::after { content:''; display:inline-block; width:6px; height:6px; border-radius:3px; background:var(--hot); margin-left:3px; vertical-align:top; }
-  .tabs button[hidden] { display:none; }
-  /* long press: the item lifts and follows the finger, the others make room */
-  .lift { position:relative; z-index:30; background:#151515 !important; outline:1px solid var(--fg); box-shadow:0 8px 24px rgba(0,0,0,.6); transition:none !important; }
-  .sorting > :not(.lift) { transition:transform .15s; }
-  .sorting { -webkit-user-select:none; user-select:none; }
-  .pane.compact > .card > :not(h2) { display:none !important; }
-  .pane.compact > .card { padding-bottom:0; }
-  .pane.compact > .card > h2 { padding-bottom:16px; }
-  #hint { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(72px + env(safe-area-inset-bottom)); z-index:16; background:#161616;
-          border:1px solid #333; padding:9px 12px; font-size:12px; color:var(--fg); max-width:340px; text-align:center; }
+  body { margin:0 auto; max-width:680px; background:var(--bg); color:var(--fg); font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+         padding-bottom:calc(24px + env(safe-area-inset-bottom)); }
+  header { position:sticky; top:0; z-index:10; background:var(--bg); padding:calc(14px + env(safe-area-inset-top)) 16px 10px; border-bottom:1px solid var(--line); }
+  header .hd { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  header .hb { display:flex; gap:8px; flex:none; }
+  #moreBtn { min-width:46px; font-size:16px; padding:8px 12px; letter-spacing:0; }
   h1 { margin:0; font-size:15px; letter-spacing:.22em; font-weight:600; }
-  h2 { margin:0; padding:18px 16px 4px; font-size:11px; letter-spacing:.16em; color:var(--dim); font-weight:400; }
-  #state { color:var(--dim); margin-top:4px; }
+  h2 { margin:0; padding:16px 16px 4px; font-size:11px; letter-spacing:.16em; color:var(--dim); font-weight:400; }
+  #state { color:var(--dim); margin-top:6px; font-size:12px; }
   #state.on { color:var(--hot); }
-  .bar { display:flex; flex-wrap:wrap; gap:8px; padding:12px 16px; }
   button { background:none; color:var(--fg); border:1px solid #444; padding:10px 13px; font:inherit; letter-spacing:.08em; cursor:pointer; }
   button:disabled { color:#333; border-color:#1d1d1d; cursor:default; }
   button.hot { border-color:var(--hot); color:var(--hot); }
-  .tiles { display:grid; border-bottom:1px solid var(--line); }
-  .tiles.t4 { grid-template-columns:repeat(4,1fr); }
-  .tiles.t3 { grid-template-columns:repeat(3,1fr); }
-  .tiles div { padding:10px 12px; border-right:1px solid var(--line); border-top:1px solid var(--line); min-width:0; }
-  .tiles.t4 div:nth-child(4n), .tiles.t3 div:nth-child(3n) { border-right:none; }
+  button.arm { border-color:var(--hot); color:var(--hot); background:rgba(255,59,31,.08); }
+  input { background:#121212; color:var(--fg); border:1px solid #2a2a2a; padding:9px 10px; font:inherit; width:100%; }
+  input[type=number] { width:110px; }
+  #nobt { display:none; padding:14px 16px; color:var(--hot); border-bottom:1px solid var(--line); }
+
+  /* battery: amber flashing = charging (LiPo earring, while connected) · steady amber = on USB (coin cell: no charging) */
+  @keyframes chg { 50% { opacity:.2; } }
+  .chg { color:var(--amber) !important; animation:chg 1.2s ease-in-out infinite; }
+  .usb { color:var(--amber) !important; }
+  @media (prefers-reduced-motion: reduce) { .chg { animation:none; } }
+
+  /* status strip on top of home: tap = EARRING */
+  #strip { display:grid; grid-template-columns:1.15fr .95fr .95fr 1fr; width:100%; padding:0; border:none; border-bottom:1px solid var(--line);
+           text-align:left; letter-spacing:normal; -webkit-tap-highlight-color:transparent; }
+  #strip > div { padding:10px 6px 10px 16px; border-right:1px solid var(--line); min-width:0; }
+  #strip > div:last-child { border-right:none; }
+  #strip span { display:block; font-size:9px; letter-spacing:.12em; color:var(--dim); white-space:nowrap; }
+  #strip b { display:block; font-size:15px; font-weight:400; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+  /* ── home: the gestures. A tap opens the detail. ── */
+  .g-row { position:relative; display:grid; grid-template-columns:62px 1fr auto 12px; align-items:center; gap:10px; width:100%; text-align:left;
+           border:none; border-bottom:1px solid var(--line); padding:16px; letter-spacing:normal; -webkit-tap-highlight-color:transparent; }
+  .g-row .g-sym { font-size:22px; letter-spacing:.18em; white-space:nowrap; }
+  .g-row .g-name { color:var(--dim); font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+  .g-row .g-n { font-size:24px; font-weight:400; font-variant-numeric:tabular-nums; }
+  .g-row .g-name small { display:block; color:#4c4c4c; font-size:11px; margin-top:2px; overflow:hidden; text-overflow:ellipsis; }
+  .g-row .g-n.new { color:var(--hot); }
+  .g-row .g-bar { position:absolute; left:0; bottom:-1px; height:2px; background:#3a3a3a; pointer-events:none; }
+  .g-row::after { content:'›'; color:#444; font-size:18px; transition:transform .15s; justify-self:end; }
+  .g-row[aria-expanded="true"] { background:#0f0f0f; }
+  .g-row[aria-expanded="true"]::after { transform:rotate(90deg); color:var(--fg); }
+  .g-row.tot { padding:26px 16px 22px; }
+  .g-row.tot .g-sym { font-size:11px; letter-spacing:.18em; color:var(--dim); }
+  .g-row.tot .g-n { font-size:48px; line-height:1; }
+  .g-det { background:#0d0d0d; border-bottom:1px solid var(--line); padding:2px 0 8px; }
+  .g-det .g-in { display:block; margin:12px 16px 8px; width:calc(100% - 32px); }
+  .g-det .tiles { margin-top:6px; }
+  .g-line { padding:10px 16px 2px; color:var(--dim); font-size:11px; line-height:1.6; }
+  .g-h { margin:0; padding:14px 16px 4px; font-size:10px; letter-spacing:.14em; color:var(--dim); font-weight:400; }
+  .g-chart { padding:2px 16px 0; }
+  .g-chart svg { display:block; overflow:visible; }
+  .g-chart text { font:9px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; fill:var(--dim); }
+  .g-chart text.v { fill:var(--fg); }
+  .hours { display:grid; grid-template-columns:repeat(24,1fr); gap:2px; padding:2px 16px 0; }
+  .hours i { display:block; height:22px; background:var(--track); position:relative; }
+  .hours i b { position:absolute; inset:0; background:var(--bar); }
+  .hours-x { display:grid; grid-template-columns:repeat(4,1fr); padding:3px 16px 0; color:var(--dim); font-size:9px; }
+  .t-day { display:flex; justify-content:space-between; gap:10px; padding:14px 16px 5px; color:var(--dim); font-size:11px; letter-spacing:.1em; }
+  .t-row { display:grid; grid-template-columns:84px 44px 1fr; gap:8px; padding:6px 16px; border-top:1px solid var(--line); font-variant-numeric:tabular-nums; }
+  .t-row .sym { letter-spacing:.15em; }
+  .t-row .m { color:var(--dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .t-row.new, .t-time.new { color:var(--hot); }
+  .t-wrap { display:flex; flex-wrap:wrap; gap:5px 16px; padding:7px 16px 6px; border-top:1px solid var(--line); font-variant-numeric:tabular-nums; }
+  .g-row.tot .g-name small { white-space:normal; }
+  .first { padding:22px 16px; color:var(--dim); font-size:12px; line-height:1.6; }
+  .empty { padding:10px 16px; color:var(--dim); font-size:12px; }
+  .more { margin:12px 16px 4px; }
+
+  /* ── MORE: settings and information, each section opens on a tap ── */
+  #more details { border-bottom:1px solid var(--line); }
+  #more summary { list-style:none; display:flex; justify-content:space-between; gap:10px; padding:17px 16px; cursor:pointer;
+                  font-size:12px; letter-spacing:.16em; color:var(--fg); -webkit-tap-highlight-color:transparent; }
+  #more summary::-webkit-details-marker { display:none; }
+  #more summary::after { content:'›'; color:#444; transition:transform .15s; }
+  #more details[open] > summary::after { transform:rotate(90deg); color:var(--fg); }
+  #more summary small { color:var(--dim); letter-spacing:.06em; font-size:11px; margin-left:auto; text-align:right; }
+  .tiles { display:grid; border-top:1px solid var(--line); }
+  .tiles.t4 { grid-template-columns:repeat(2,1fr); }
+  .tiles div { padding:10px 12px 10px 16px; border-right:1px solid var(--line); border-bottom:1px solid var(--line); min-width:0; }
+  .tiles.t4 div:nth-child(2n) { border-right:none; }
   .tiles span { display:block; color:var(--dim); font-size:10px; letter-spacing:.12em; }
   .tiles b { display:block; font-size:18px; font-weight:400; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .tiles small { display:block; color:var(--dim); font-size:10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .meta { padding:8px 16px 12px; color:var(--dim); font-size:11px; border-bottom:1px solid var(--line); }
-  .filters { position:sticky; top:0; z-index:5; background:var(--bg); padding:10px 16px; border-bottom:1px solid var(--line); display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; }
-  .seg { display:flex; }
-  .seg button { padding:7px 10px; border-color:#2a2a2a; margin-left:-1px; font-size:12px; }
-  .seg button.sel { border-color:var(--fg); color:var(--bg); background:var(--fg); position:relative; }
-  .chips { display:flex; flex-wrap:wrap; gap:6px; }
-  .chip { padding:6px 9px; border-color:#2a2a2a; font-size:13px; letter-spacing:.1em; display:flex; align-items:center; gap:6px; }
-  .chip.off { color:#3a3a3a; text-decoration:line-through; }
-  .gest { border-bottom:1px solid var(--line); }
-  .grow { display:grid; grid-template-columns:62px 1fr; gap:4px 10px; padding:9px 16px; border-top:1px solid var(--line); align-items:center; }
-  .grow .sym { font-size:18px; letter-spacing:.18em; white-space:nowrap; display:flex; align-items:center; gap:8px; }
-  .grow .stat { grid-column:2; display:flex; align-items:center; gap:10px; color:var(--dim); font-size:11px; flex-wrap:wrap; }
-  .grow .stat b { color:var(--fg); font-weight:400; font-size:13px; }
-  .share { flex:1 1 90px; min-width:70px; height:8px; background:var(--track); border-radius:4px; overflow:hidden; }
-  .share > div { height:100%; border-radius:4px; background:var(--bar); }
-  input { background:#121212; color:var(--fg); border:1px solid #2a2a2a; padding:7px 8px; font:inherit; width:100%; }
-  input[type=number] { width:100px; }
-  .chart { padding:4px 8px 6px 8px; min-height:40px; }
+  .meta { padding:10px 16px 12px; color:var(--dim); font-size:11px; }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; padding:4px 16px 12px; }
+  .chart { padding:4px 8px 10px 8px; min-height:40px; }
   .chart svg { display:block; overflow:visible; }
   .chart text { font:10px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; fill:var(--dim); }
   .chart text.v { fill:var(--fg); }
-  .legend { display:flex; flex-wrap:wrap; gap:4px 14px; padding:2px 16px 4px; color:var(--dim); font-size:11px; }
-  .legend span { display:flex; align-items:center; gap:6px; }
-  .note { padding:4px 16px 10px; color:var(--dim); font-size:11px; }
-  .empty { padding:10px 16px; color:var(--dim); font-size:12px; }
-  g.col:hover .s { fill:var(--fg); }
-  rect.cell:hover { stroke:var(--fg); stroke-width:1; }
-  .day { display:flex; justify-content:space-between; gap:10px; padding:12px 16px 5px; color:var(--dim); font-size:11px; letter-spacing:.08em; border-bottom:1px solid var(--line); flex-wrap:wrap; }
-  .day[data-k] { cursor:pointer; }
-  .day[data-k]:hover > span:first-child { color:var(--fg); text-decoration:underline; }
-  #cal { padding:6px 16px 14px; border-bottom:1px solid var(--line); }
-  #cal[hidden] { display:none; }
-  #cal .cal-h, #cal .cal-d { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-  #cal .cal-h { padding:4px 0 10px; }
-  #cal .cal-h b, #cal .cal-d b { font-weight:400; letter-spacing:.16em; font-size:12px; text-align:center; flex:1; }
-  #cal .cal-h button, #cal .cal-d button { padding:7px 14px; border-color:#2a2a2a; }
-  #cal .cal-g { display:grid; grid-template-columns:repeat(7, 1fr); gap:3px; }
-  #cal .cal-g > span { color:var(--dim); font-size:10px; letter-spacing:.12em; text-align:center; padding:2px 0 4px; }
-  #cal .cal-g button { padding:6px 0 4px; border-color:#1a1a1a; min-height:46px; display:flex; flex-direction:column; align-items:center; gap:2px; font-size:13px; letter-spacing:0; }
-  #cal .cal-g button small { font-size:10px; color:var(--dim); min-height:1.2em; }
-  #cal .cal-g button.has { border-color:#3a3a3a; }
-  #cal .cal-g button.has small { color:var(--fg); }
-  #cal .cal-g button.now { border-color:var(--fg); }
-  #cal .cal-g button.sel { background:var(--fg); color:var(--bg); border-color:var(--fg); }
-  #cal .cal-g button.sel small { color:var(--bg); }
-  #cal .cal-g i { visibility:hidden; }
-  #cal .cal-d { padding-top:12px; }
-  .day .dc { display:flex; gap:10px; flex-wrap:wrap; }
-  .day .dc span { display:flex; align-items:center; gap:4px; }
-  .ev { display:grid; grid-template-columns:78px 52px 1fr auto auto; gap:8px; padding:6px 16px; border-bottom:1px solid var(--line); align-items:center; }
-  .ev .sym { font-size:16px; letter-spacing:.15em; display:flex; align-items:center; gap:6px; white-space:nowrap; }
-  .ev .d, .ev .q { color:var(--dim); font-size:11px; white-space:nowrap; }
-  .ev .m { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .ev.live .sym, .ev.live .t { color:var(--hot); }
-  .ev .w { grid-column:1 / -1; color:var(--dim); font-size:11px; padding:0 0 1px 138px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:-4px; }
-  #sense[hidden], #senseBox[hidden], #live[hidden] { display:none; }
-  #live .lv-top, #live .chart, #live #lvPress { padding-left:16px; padding-right:16px; }
-  #live .lv-top { display:flex; gap:16px; align-items:center; padding-top:6px; }
-  #live .lv-num { font-size:44px; line-height:1; min-width:118px; font-variant-numeric:tabular-nums; white-space:nowrap; }
-  #live .lv-num small { font-size:14px; color:var(--dim); }
-  #live .lv-num.hot { color:var(--hot); }
-  #live .lv-side { flex:1; display:flex; flex-direction:column; gap:7px; min-width:0; }
-  #live .lv-bar { position:relative; height:10px; background:var(--track); border-radius:5px; }
-  #live .lv-bar > div { height:100%; background:var(--bar); border-radius:5px; transition:width .2s; }
-  #live .lv-bar > div.hot { background:var(--hot); }
-  #live .lv-bar > i { position:absolute; top:-3px; bottom:-3px; width:2px; background:var(--hot); }
-  #live .lv-sub { color:var(--dim); font-size:11px; }
-  #live .chart { padding:6px 0 0; }
-  #live .lp-h { color:var(--dim); font-size:11px; letter-spacing:.16em; padding:10px 0 2px; }
-  #live .lp { display:grid; grid-template-columns:72px 48px 1fr; gap:2px 8px; padding:7px 0; border-top:1px solid var(--line); align-items:baseline; }
-  #live .lp .sym { font-size:16px; letter-spacing:.15em; }
-  #live .lp .m { color:var(--dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  #live .lp .w { grid-column:1 / -1; font-size:12px; }
-  #live .lp .w.wait { color:var(--dim); }
-  #live .lp.first .w { font-size:15px; }
-  #live .lp.first .t, #live .lp.first .sym { color:var(--hot); }
-  .tiles b.hot { color:var(--hot); }
-  .rawtab { overflow-x:auto; padding:4px 0 10px; -webkit-overflow-scrolling:touch; }
-  .rawtab table { border-collapse:collapse; font-size:11px; font-variant-numeric:tabular-nums; min-width:100%; }
-  .rawtab th, .rawtab td { padding:4px 7px; text-align:right; white-space:nowrap; border-bottom:1px solid var(--line); }
-  .rawtab th { color:var(--dim); font-weight:normal; letter-spacing:.06em; position:sticky; top:0; background:var(--bg); }
-  .rawtab td:first-child, .rawtab th:first-child { text-align:left; position:sticky; left:0; background:var(--bg); padding-left:16px; }
-  .rawtab td.g { text-align:left; letter-spacing:.12em; }
-  .rawtab td.z { color:#3a3a3a; }
-  .rawtab .more { padding:8px 16px; }
-  .more { margin:10px 16px; }
-  details { border-top:1px solid var(--line); }
-  summary { padding:12px 16px; cursor:pointer; color:var(--dim); font-size:11px; letter-spacing:.16em; }
-  .settings { display:flex; gap:16px; flex-wrap:wrap; padding:0 16px 14px; color:var(--dim); font-size:12px; }
+  .settings { display:flex; gap:16px; flex-wrap:wrap; padding:4px 16px 16px; color:var(--dim); font-size:12px; }
   .settings label { display:flex; flex-direction:column; gap:4px; }
-  #log { padding:6px 16px 16px; color:var(--dim); font-size:12px; white-space:pre-wrap; max-height:50vh; overflow:auto; }
-  #nobt { display:none; padding:14px 16px; color:var(--hot); border-bottom:1px solid var(--line); }
+  .reset { padding:4px 16px 16px; display:flex; flex-direction:column; gap:12px; }
+  .reset .rrow { display:flex; gap:12px; align-items:flex-start; flex-wrap:wrap; }
+  .reset .rrow button { flex:none; }
+  .reset .rnote { color:var(--dim); font-size:11px; flex:1 1 220px; }
+  .reset .rnote input { margin-top:6px; }
+  .reset label { color:var(--dim); font-size:12px; display:flex; gap:8px; align-items:center; }
+  .reset input[type=checkbox] { width:auto; }
+  .priv { color:var(--dim); font-size:11px; line-height:1.6; }
+  .priv b { color:var(--fg); font-weight:400; }
+  #log { padding:4px 16px 16px; color:var(--dim); font-size:12px; white-space:pre-wrap; max-height:50vh; overflow:auto; }
+  #hint { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(20px + env(safe-area-inset-bottom)); z-index:16; background:#161616;
+          border:1px solid #333; padding:9px 12px; font-size:12px; color:var(--fg); max-width:340px; text-align:center; }
   #tip { position:fixed; z-index:20; display:none; pointer-events:none; background:#141414; border:1px solid #2e2e2e; padding:8px 10px; font-size:12px; min-width:120px; max-width:260px; }
   #tip .th { color:var(--dim); font-size:11px; margin-bottom:4px; }
   #tip .tr { display:flex; align-items:center; gap:8px; }
   #tip .tr b { font-weight:600; min-width:24px; text-align:right; }
   #tip .tr span { color:var(--dim); }
-  .reset { padding:14px 16px 16px; display:flex; flex-direction:column; gap:12px; }
-  .reset .rhead { color:var(--dim); font-size:11px; letter-spacing:.14em; }
-  .reset .rrow { display:flex; gap:12px; align-items:flex-start; flex-wrap:wrap; }
-  .reset .rrow button { flex:none; }
-  .reset .rnote { color:var(--dim); font-size:11px; flex:1 1 220px; }
-  .reset label { color:var(--dim); font-size:12px; display:flex; gap:8px; align-items:center; }
-  .reset input[type=checkbox] { width:auto; }
-  button.arm { border-color:var(--hot); color:var(--hot); background:rgba(255,59,31,.08); }
+
+  /* overlays: CSV text, lock, terms */
   #csvbox { position:fixed; inset:0; z-index:30; background:rgba(0,0,0,.85); display:flex; align-items:center; justify-content:center; padding:16px; }
   #csvbox .cb-in { background:#111; border:1px solid #2e2e2e; padding:14px; width:100%; max-width:640px; display:flex; flex-direction:column; gap:10px; }
   #csvbox .cb-h, #csvbox .cb-n { color:var(--dim); font-size:11px; letter-spacing:.08em; }
@@ -195,143 +157,40 @@
   #terms li { margin-bottom:11px; padding-left:2px; }
   #terms li b { font-weight:600; letter-spacing:.08em; }
   #terms li.serious { color:var(--hot); }
-  .priv { color:var(--dim); font-size:11px; line-height:1.6; }
-  .priv b { color:var(--fg); font-weight:400; }
-  .reset .rnote input { margin-top:6px; }
-  @media (max-width:420px) {
-    .tiles.t4 { grid-template-columns:repeat(2,1fr); }
-    .tiles.t4 div:nth-child(2n) { border-right:none; }
-    .tiles.t3 b { font-size:16px; }
-    .ev { grid-template-columns:70px 46px 1fr auto; padding:6px 12px 6px 16px; }
-    .ev .t { font-size:13px; }
-    .ev .q { display:none; }
-    .ev .w { padding-left:0; white-space:normal; }
-  }
 </style>
 </head>
 <body>
 <header>
   <div class="hd">
-    <div>
-      <h1>EARLOG / RECEIVER</h1>
-      <div id="state">click, then hold the earring button 5 s, then CONNECT</div>
+    <h1>EARLOG</h1>
+    <div class="hb">
+      <button id="connect" class="hot">CONNECT</button>
+      <button id="moreBtn" aria-label="settings and information" aria-expanded="false">⋯</button>
     </div>
-    <button id="connect" class="hot">CONNECT</button>
   </div>
+  <div id="state">click, then hold the earring button 5 s, then CONNECT</div>
 </header>
-<div id="nobt">Web Bluetooth is not available in this browser. Use Chrome or Edge on Android or desktop, with the page opened from https:// or a local file. On iPhone use the Bluefy browser.</div>
+<div id="nobt">Web Bluetooth is not available in this browser. On iPhone open this page in the Bluefy browser.</div>
 <input type="file" id="restoreFile" accept=".json,application/json" hidden>
 
-<div id="filterBox">
-  <div class="filters">
-    <div class="seg" id="range">
-      <button data-r="today">TODAY</button><button data-r="7">7 D</button><button data-r="30">30 D</button><button data-r="all">ALL</button><button data-r="day">CALENDAR</button>
-    </div>
-    <div class="chips" id="chips"></div>
-  </div>
-  <div id="cal" hidden></div>
-</div>
-
+<!-- ── HOME: the total, then each gesture. A tap opens when it was pressed. ── -->
 <main id="main">
-<!-- ── NOW ── -->
-<section class="pane" data-tab="now">
-  <section class="card" data-card="live" id="live" hidden>
-    <h2 class="ch">LIVE — loudness on the earring now</h2>
-    <div class="lv-top">
-      <div class="lv-num" id="lvNum"><span id="lvDb">–</span><small> dB</small></div>
-      <div class="lv-side">
-        <div class="lv-bar"><div id="lvFill" style="width:0"></div><i id="lvLim"></i></div>
-        <div class="lv-sub" id="lvSub">waiting for the first reading</div>
-      </div>
-    </div>
-    <div class="chart" id="lvSpark"></div>
-    <div id="lvPress"></div>
-  </section>
-  <section class="card" data-card="earring">
-    <h2 class="ch">EARRING</h2>
+  <button id="strip" aria-label="earring status — opens EARRING"></button>
+  <div id="home"></div>
+</main>
+
+<!-- ── MORE: everything else, one section open at a time ── -->
+<section id="more" hidden aria-label="settings and information">
+  <details data-s="earring">
+    <summary>EARRING<small id="sumEarring"></small></summary>
     <div class="tiles t4" id="device"></div>
-    <div class="tiles t3" id="sense" hidden></div>
     <div class="meta" id="devline">no earring connected yet</div>
-    <div class="bar">
-      <button id="all" disabled>FETCH ALL</button>
-      <button id="end" disabled>END SESSION</button>
-    </div>
-  </section>
-  <section class="card" data-card="battery">
-    <h2 class="ch">BATTERY — read at each connection</h2>
+    <div class="bar"><button id="all" disabled>FETCH ALL AGAIN</button></div>
+    <h2>BATTERY — read at each connection</h2>
     <div class="chart" id="batt"></div>
-  </section>
-</section>
-
-<!-- ── GESTURES ── -->
-<section class="pane" data-tab="gestures" hidden>
-  <section class="card" data-card="overview">
-    <h2 class="ch">OVERVIEW</h2>
-    <div class="tiles t3" id="overview"></div>
-  </section>
-  <section class="card" data-card="meanings">
-    <h2 class="ch">GESTURES — name each once, it applies to every event</h2>
-    <div class="gest" id="gest"></div>
-  </section>
-  <section class="card" data-card="timeline">
-    <h2 class="ch" id="tlTitle">PER DAY</h2>
-    <div class="legend" id="tlLegend"></div>
-    <div class="chart" id="timeline"></div>
-  </section>
-  <section class="card" data-card="when">
-    <h2 class="ch">WHEN — weekday × hour</h2>
-    <div class="chart" id="heat"></div>
-    <div class="note" id="heatNote"></div>
-  </section>
-  <section class="card" data-card="hold">
-    <h2 class="ch">TIMING CHECK — how long single presses were held</h2>
-    <div class="legend" id="holdLegend"></div>
-    <div class="chart" id="hold"></div>
-    <div class="note" id="holdNote"></div>
-  </section>
-</section>
-
-<!-- ── EVENTS ── -->
-<section class="pane" data-tab="events" hidden>
-  <section class="card" data-card="events">
-    <h2 class="ch" id="evTitle">EVENTS</h2>
-    <div id="events"></div>
-  </section>
-</section>
-
-<!-- ── WITNESS ── -->
-<section class="pane" data-tab="witness" hidden>
-  <section class="card" data-card="witness">
-    <h2 class="ch" id="witTitle">WITNESS</h2>
-    <div class="chart" id="witChart"></div>
-    <div class="note" id="witNote"></div>
-    <div class="rawtab" id="witTable"></div>
-  </section>
-</section>
-
-<!-- ── SENSES ── -->
-<section class="pane" data-tab="senses" hidden>
-  <section class="card" data-card="worn">
-    <h2 class="ch" id="wornTitle">WORN</h2>
-    <div class="chart" id="worn"></div>
-    <div class="note" id="wornNote"></div>
-  </section>
-  <section class="card" data-card="noise">
-    <h2 class="ch" id="noiseTitle">NOISE</h2>
-    <div class="chart" id="noise"></div>
-    <div class="note" id="noiseNote"></div>
-  </section>
-  <section class="card" data-card="temp">
-    <h2 class="ch" id="tempTitle">CHIP TEMPERATURE</h2>
-    <div class="chart" id="temp"></div>
-    <div class="note" id="tempNote"></div>
-  </section>
-</section>
-
-<!-- ── DATA ── -->
-<section class="pane" data-tab="data" hidden>
-  <section class="card" data-card="save">
-    <h2 class="ch">SAVE — backups and exports</h2>
+  </details>
+  <details data-s="save">
+    <summary>SAVE<small id="sumSave">backup and export</small></summary>
     <div class="reset">
       <div class="rrow">
         <button id="backup" disabled>BACKUP</button>
@@ -346,10 +205,6 @@
         <button id="raw" disabled>RAW CSV</button>
         <span class="rnote">Every stored record as the earring sent it.</span>
       </div>
-      <div class="rrow" id="senseCsvRow" hidden>
-        <button id="senseCsv" disabled>SENSOR CSV</button>
-        <span class="rnote">One row per minute (loudness, temperature, motion, worn) and per witness.</span>
-      </div>
       <div class="rrow">
         <button id="restore" disabled>RESTORE BACKUP</button>
         <span class="rnote">Adds the presses from a backup file to this phone. Nothing here is overwritten or removed.
@@ -357,41 +212,17 @@
           <input id="bpw" type="password" autocomplete="off" placeholder="passphrase of that backup — only if different"></span>
       </div>
     </div>
-  </section>
-  <section class="card" data-card="timing">
-    <h2 class="ch">TIMING — stored on the earring, change while connected</h2>
+  </details>
+  <details data-s="timing">
+    <summary>TIMING<small>stored on the earring</small></summary>
     <div class="settings">
       <label>held this long = long press (ms, 200–4000)<input id="long" type="number" min="200" max="4000" step="10" disabled></label>
       <label>max pause inside a gesture (ms, 150–1500)<input id="gap" type="number" min="150" max="1500" step="10" disabled></label>
     </div>
-  </section>
-  <section class="card" data-card="sensors" id="noiseBox" hidden>
-    <h2 class="ch">SENSORS — noise calibration, warning level, when "not worn" starts</h2>
-    <div class="settings">
-      <label>a dB meter next to the earring reads (dB)<input id="calRef" type="number" min="40" max="130" step="0.5" disabled></label>
-      <label>&nbsp;<button id="calBtn" disabled>MEASURE + SET</button></label>
-      <label>LED warning at (dB, 60–120)<input id="warnDb" type="number" min="60" max="120" step="1" disabled></label>
-      <label>not worn after this many still minutes (page only)<input id="idleMin" type="number" min="3" max="120" step="1"></label>
-    </div>
-    <div class="reset">
-      <div class="rrow">
-        <button id="silenceBtn" disabled>MEASURE SILENCE</button>
-        <span class="rnote" id="floorNote">In a quiet room, 4 s: the earring learns its own electrical noise and takes it off
-          every reading (old ones too). Do this first, then MEASURE + SET.</span>
-      </div>
-      <div class="rrow">
-        <button id="micBtn" disabled>MIC CHECK</button>
-        <span class="rnote" id="micNote">What the microphone line looks like — send me this line if the dB look wrong.</span>
-      </div>
-    </div>
-    <div class="note" id="calNote">Hold the earring next to the phone running a dB meter app (A-weighted, slow). Play
-      something steady and loud — music at 75–90 dB works best. Type what the app shows, press MEASURE + SET. The new
-      offset applies to every reading already stored, too.<br>
-      Not worn: the motion sensor saw no movement for that many minutes in a row. Changing it here redraws the whole
-      history; the earring itself uses its own setting (IDLE_MIN) only to keep the LED quiet when it lies on a table.</div>
-  </section>
-  <section class="card" data-card="storage" id="dataBox">
-    <h2 class="ch">PRIVATE STORAGE</h2>
+    <div class="reset"><span class="rnote">Change while connected.</span></div>
+  </details>
+  <details data-s="storage" id="dataBox">
+    <summary>PRIVATE STORAGE</summary>
     <div class="reset">
       <div class="priv">
         Your presses live in three places, all in your hands:<br>
@@ -411,47 +242,33 @@
         <span class="rnote">The terms you accepted. Short, satirical, serious only where it has to be.</span>
       </div>
     </div>
-  </section>
-  <section class="card" data-card="reset">
-    <h2 class="ch">RESET — each button needs a second tap within 4 s</h2>
+  </details>
+  <details data-s="reset">
+    <summary>RESET<small>each button needs a second tap</small></summary>
     <div class="reset">
       <div class="rrow">
         <button id="clearPhone">CLEAR PHONE DATA</button>
         <span class="rnote">Deletes the events and battery history stored in this browser. The earring keeps its own copy:
-          FETCH ALL brings back whatever is still on it.</span>
+          FETCH ALL AGAIN brings back whatever is still on it.</span>
       </div>
       <div class="rrow">
         <button id="resetAll" disabled>RESET EVERYTHING</button>
         <span class="rnote">Erases every gesture stored on the earring and clears this phone. Connect first. Cannot be undone —
           export before.</span>
       </div>
-      <label><input type="checkbox" id="forgetMeanings"> also forget the gesture meanings</label>
+      <label><input type="checkbox" id="forgetMeanings"> also forget the gesture names</label>
       <div class="rrow">
         <button id="forgetAll">FORGET PASSPHRASE</button>
         <span class="rnote">Deletes everything EARLOG keeps on this phone, the passphrase included, and starts over. Back up
           first; the earring keeps its own copy.</span>
       </div>
-      <div class="rrow">
-        <button id="layoutReset">RESET LAYOUT</button>
-        <span class="rnote">Tabs and sections back in their first order.</span>
-      </div>
     </div>
-  </section>
-  <section class="card" data-card="log">
-    <h2 class="ch">LOG — what the earring and this page did</h2>
+  </details>
+  <details data-s="log">
+    <summary>LOG<small>what the earring and this page did</small></summary>
     <div id="log"></div>
-  </section>
+  </details>
 </section>
-</main>
-
-<nav class="tabs" id="tabs" aria-label="sections">
-  <button data-tab="now"><i>◉</i>NOW</button>
-  <button data-tab="gestures"><i>•—</i>GESTURES</button>
-  <button data-tab="events"><i>≡</i>EVENTS</button>
-  <button data-tab="witness" hidden><i>◎</i>WITNESS</button>
-  <button data-tab="senses" hidden><i>∿</i>SENSES</button>
-  <button data-tab="data"><i>⌸</i>DATA</button>
-</nav>
 <div id="hint" hidden></div>
 <div id="tip"></div>
 
@@ -510,7 +327,6 @@
     <button class="hot" id="termsClose" type="button">CLOSE</button>
   </div>
 </div>
-
 <script>
 'use strict';
 const NUS = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
@@ -766,74 +582,6 @@ const dbOf = (lvl) => (lvl ? corrLvl(lvl) - 120 + noise.cal10 / 10 : null);   //
 const SIMPLE = true;
 const hasSensors = () => !SIMPLE && ((info && info.sensors > 0) || env.size > 0);
 // ── LIVE (fw ≥ 1.9): loudness 4× a second while connected, and every press with its witness ──
-const LIVE_S = 120;              // the line shows the last 2 minutes
-let liveBuf = [], livePresses = [], liveTiles = 0;
-const LV_LO = 30, LV_HI = 120;   // bar scale, dB
-function addLive(lvl) {
-  const t = nowS();
-  if (info) { info.lvl = lvl; info.lvlT = t; }
-  if (lvl) liveBuf.push({ t, db: dbOf(lvl) });
-  while (liveBuf.length && liveBuf[0].t < t - LIVE_S) liveBuf.shift();
-  renderLive();
-  if (Date.now() - liveTiles > 2000) { liveTiles = Date.now(); renderSenseTiles(); }
-}
-function liveWitness(seq) {
-  for (const r of env.values()) if (r.k === 'W' && r.log === logId && r.g === seq) return r;
-  return null;
-}
-function renderLive() {
-  const el = $('live');
-  el.hidden = SIMPLE || !(rxChar && info && info.sensors);
-  if (el.hidden) return;
-  const lim = noise.warnDb;
-  const last = liveBuf.length ? liveBuf[liveBuf.length - 1] : null;
-  const fresh = last && nowS() - last.t < 3;
-  const db = fresh ? last.db : null;
-  $('lvDb').textContent = db == null ? '–' : Math.round(db);
-  $('lvNum').classList.toggle('hot', db != null && db >= lim);
-  const pos = (v) => Math.max(0, Math.min(100, ((v - LV_LO) / (LV_HI - LV_LO)) * 100));
-  $('lvFill').style.width = (db == null ? 0 : pos(db)) + '%';
-  $('lvFill').classList.toggle('hot', db != null && db >= lim);
-  $('lvLim').style.left = `calc(${pos(lim)}% - 1px)`;
-  if (!(info.sensors & 2)) $('lvSub').textContent = 'no microphone on this earring';
-  else if (!liveBuf.length) $('lvSub').textContent = info.fw && info.fw < '1.9' ? `firmware ${info.fw}: live loudness needs 1.9 — the minute readings still arrive` : 'waiting for the first reading';
-  else {
-    let e = 0, peak = -Infinity;
-    for (const p of liveBuf) { e += Math.pow(10, p.db / 10); if (p.db > peak) peak = p.db; }
-    const leq = 10 * Math.log10(e / liveBuf.length);
-    $('lvSub').textContent = `last ${Math.round(Math.min(LIVE_S, last.t - liveBuf[0].t + 0.25))} s: average ${fmtDb(leq)} · loudest ${fmtDb(peak)} · warning at ${lim} dB`;
-  }
-  // the last two minutes as a line
-  const sp = $('lvSpark');
-  if (liveBuf.length < 2) { sp.innerHTML = ''; }
-  else {
-    const width = W(sp) + 16, height = 64, padL = 26, padR = 4, padT = 4, padB = 4;
-    const t1 = last.t, t0 = t1 - LIVE_S;
-    let lo = Math.min(...liveBuf.map((p) => p.db), lim) - 3, hi = Math.max(...liveBuf.map((p) => p.db), lim) + 3;
-    lo = Math.floor(lo / 10) * 10; hi = Math.ceil(hi / 10) * 10;
-    const X = (t) => padL + ((t - t0) / LIVE_S) * (width - padL - padR), Y = (v) => padT + (1 - (v - lo) / (hi - lo)) * (height - padT - padB);
-    let d = '';
-    liveBuf.forEach((p, i) => { d += `${i && p.t - liveBuf[i - 1].t < 2 ? 'L' : 'M'}${X(p.t).toFixed(1)},${Y(p.db).toFixed(1)}`; });
-    sp.innerHTML = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="loudness, last 2 minutes">` +
-      `<line x1="${padL}" x2="${width - padR}" y1="${Y(lim)}" y2="${Y(lim)}" stroke="var(--hot)" stroke-opacity=".6"/>` +
-      T(padL - 4, Y(hi) + 8, hi, 'end') + T(padL - 4, Y(lo), lo, 'end') +
-      `<path d="${d}" fill="none" stroke="var(--bar)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
-  }
-  // every press of this connection, newest first, with its witness when the listen is done
-  const now = nowS();
-  $('lvPress').innerHTML = livePresses.length ? '<div class="lp-h">PRESSES SINCE CONNECTING — witness 2 s after each</div>' +
-    livePresses.slice(-8).reverse().map((p, i) => {
-      const w = liveWitness(p.seq), s = BY_CODE[p.code] || BY_CODE.O;
-      const wt = w ? witText(w) : !(info.sensors & 1) ? '' : now - p.rx < 8 ? 'listening …' : 'no witness for this press';
-      return `<div class="lp${i ? '' : ' first'}"><span class="t">${p.t ? P(p.t).time : '—'}</span><span class="sym">${esc(s.sym)}</span>` +
-        `<span class="m">${esc(meanings[s.sym] || s.name)}</span>${wt ? `<span class="w${w ? '' : ' wait'}">${esc(wt)}</span>` : ''}</div>`;
-    }).join('') : '<div class="lp-h">PRESS THE EARRING — each press shows here with who was around</div>';
-}
-// ── worn / not worn ──
-// Per minute the earring sends motion: bit 3 = moved (the sensor's wake-up detector fired), bits 0-2 =
-// how far gravity turned since the minute before. Active = moved or turned ≥ 5°. A run of at least
-// wearCfg.idle inactive minutes in a row is "not worn", the whole run, back to its first minute.
-// Minutes without motion data, or a gap in the records, end a run: unknown, not "not worn".
 const isActive = (m) => (m & 8) > 0 || (m & 7) >= 2;
 const wearOf = new WeakMap();   // Q row → [15 × 1 worn / 0 not worn / null unknown]; never stored
 function wearStates() {
@@ -872,7 +620,8 @@ function setNoise(cal10, warnDb, floor) {
   noise.warnDb = warnDb;
   if (floor !== undefined && !isNaN(floor) && floor >= 0 && floor <= 119) noise.floor = floor;
   store.set('earlog-noise', noise);
-  if (document.activeElement !== $('warnDb')) $('warnDb').value = warnDb;
+  const w = $('warnDb');   // only on the full page
+  if (w && document.activeElement !== w) w.value = warnDb;
 }
 // Earlier versions of this page kept everything as plain text in localStorage. Move it in, then delete it.
 async function migratePlain() {
@@ -960,10 +709,6 @@ async function submitLock(ev) {
   }
 }
 async function afterUnlock() {
-  if (!store.get('earlog-hint-layout', false)) {
-    store.set('earlog-hint-layout', true);
-    setTimeout(() => hint('Tip: hold a tab or a section title, then drag, to change the order', 6000), 600);
-  }
   const moved = await migratePlain();
   await reloadFromVault();
   $('pw1').value = $('pw2').value = '';
@@ -1077,7 +822,7 @@ function local(t) { if (!t) return ''; const p = P(t); return `${p.date} ${p.tim
 // a LiPo voltage curve otherwise.
 function batteryText(d) {
   if (!d || !d.mv) return '–';
-  if (d.pct != null) return d.pct < 0 ? 'USB' : d.pct + ' %' + (d.pct <= 15 ? ' LOW' : '');
+  if (d.pct != null) return d.pct < 0 ? (d.power === 'coin' ? 'USB' : 'CHARGING') : d.pct + ' %' + (d.pct <= 15 ? ' LOW' : '');
   const mv = d.mv, power = d.power;
   if (power === 'coin') return (mv / 1000).toFixed(2) + ' V' + (mv < 2600 ? ' LOW' : '');
   const curve = [[4200, 100], [4100, 90], [4000, 80], [3900, 65], [3800, 50], [3700, 35], [3600, 20], [3500, 10], [3400, 5], [3300, 0]];
@@ -1189,7 +934,7 @@ addEventListener('scroll', hideTip, { passive: true });
 
 // ── SVG helpers ──────────────────────────────────────────────────
 // width for a chart; charts in a hidden tab take the width they will have when shown
-const W = (el) => Math.max(280, Math.min(1000, (el.clientWidth || $('main').clientWidth) - 16));
+const W = (el) => Math.max(280, Math.min(1000, (el.clientWidth || document.body.clientWidth) - 16));
 function colPath(x, y, w, h, r) {   // rounded data-end on top, square at the baseline
   r = Math.min(r, w / 2, h);
   return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
@@ -1243,44 +988,185 @@ function legend(el, series) {
 }
 
 // ── render ───────────────────────────────────────────────────────
+// Battery state as last reported. Amber flashing only while connected and charging (LiPo earring on USB);
+// a coin-cell earring on USB shows steady amber "USB": the diode keeps USB away from the cell.
+const batteryNow = () => info || (conns.length ? conns[conns.length - 1] : null);
+function batteryCls(d) {
+  if (!d || d.pct == null || d.pct >= 0) return '';
+  if (d.power === 'coin') return 'usb';
+  return rxChar && info ? 'chg' : '';
+}
+const agoShort = (t) => ago(t).replace(' ago', '');
+function renderStrip() {
+  const d = batteryNow(), last = conns.length ? conns[conns.length - 1] : null;
+  const unsaved = info ? Math.max(0, info.count - info.saved) : last ? Math.max(0, last.count - last.saved) : null;
+  const cell = (label, value, cls = '') => `<div><span>${label}</span><b class="${cls}">${esc(String(value))}</b></div>`;
+  $('strip').innerHTML =
+    cell('BATTERY', d ? batteryText(d) : '–', batteryCls(d)) +
+    cell('ON EARRING', d ? d.count : '–') +
+    cell('UNSAVED', unsaved == null ? '–' : unsaved) +
+    cell(rxChar ? 'CONNECTED' : 'LAST SYNC', rxChar ? 'now' : last ? agoShort(last.t) : '–');
+}
+
 function render() {
   const all = buildEvents();
-  const R = rangeOf(all);
-  const evs = all.filter((e) => shown(e.code) && (R.all ? true : inRange(e, R)));
-  const dated = evs.filter((e) => e.t && inRange(e, R));
-  const hasOther = all.some((e) => e.code === 'O');
-  const series = SERIES.filter((s) => shown(s.code) && (s.code !== 'O' || hasOther));
-
+  renderStrip();
+  renderHome(all);
   renderDevice(all);
-  renderLive();
-  renderSenseTiles();
-  renderFilters(hasOther);
-  renderCal(all);
-  renderOverview(dated, R, all);
-  renderGestures(all, dated, hasOther);
-  renderTimeline(dated, R, series);
-  renderHeat(dated);
-  renderHold(dated);
-  renderSensors(R, dated);
-  renderBattery();
-  renderEvents(evs);
-
+  if (!$('more').hidden) renderBattery();   // a chart needs its width: drawn when MORE is open
   const has = presses.size > 0;
   $('export').disabled = !has;
   $('raw').disabled = !has;
-  const sensed = hasSensors();
-  $('senseCsvRow').hidden = !sensed;
-  $('senseCsv').disabled = !env.size;
-  tabsVisible();
-  $('noiseBox').hidden = !sensed;
-  const noiseOk = !!rxChar && !!info && (info.sensors & 2) > 0;
-  $('calRef').disabled = $('calBtn').disabled = $('warnDb').disabled = !noiseOk;
-  $('silenceBtn').disabled = $('micBtn').disabled = !(noiseOk && info.floorOk) || !!silence;
-  renderFloorNote();
   $('backup').disabled = !KEY;
   $('restore').disabled = !KEY;
   $('lockBtn').disabled = !KEY;
   $('connect').disabled = !KEY || !navigator.bluetooth;
+  // MORE, closed: the two things worth knowing without opening anything
+  const d = batteryNow();
+  $('sumEarring').textContent = d && d.mv ? `battery ${batteryText(d)}` : '';
+  $('sumEarring').className = batteryCls(d);
+  const lb = store.get('earlog-last-backup', null);
+  $('sumSave').textContent = !KEY ? 'backup and export' : lb ? `last backup ${ago(lb)}` : 'no backup yet';
+}
+
+// ── home: the total, then each gesture with its count. A tap opens when it was pressed. ──
+const HOME_ROWS = 100;          // times shown at first in an open gesture; SHOW MORE adds as many again
+const NEW_MS = 60000;           // a gesture that arrived live less than this ago shows in red
+let openCode = null, openRows = HOME_ROWS;
+const isNew = (e) => e.live && Date.now() - (e.rx || 0) < NEW_MS;
+function renderHome(all) {
+  const a = document.activeElement;
+  if (a && a.classList && a.classList.contains('g-in')) return;   // naming a gesture: leave the field alone
+  const by = Object.fromEntries(SERIES.map((s) => [s.code, []]));
+  for (const e of all) by[e.code].push(e);
+  const series = SERIES.filter((s) => s.code !== 'O' || by.O.length);
+  const first = all.reduce((m, e) => (e.t && (!m || e.t < m) ? e.t : m), 0);
+  const today = P(nowS()).key, wk = kAdd(today, -6);
+  const sub = (list, tot) => {
+    let td = 0, w = 0, lt = 0;
+    for (const e of list) {
+      if (!e.t) continue;
+      const k = P(e.t).key;
+      if (k === today) td++;
+      if (k >= wk) w++;
+      if (e.t > lt) lt = e.t;
+    }
+    if (!list.length) return tot ? 'every gesture' : 'not pressed yet';
+    const last = !lt ? 'no time yet' : P(lt).key === today ? `last ${P(lt).time.slice(0, 5)}` : `last ${ago(lt)}`;
+    return tot ? `today ${td} · 7 days ${w} · ${last}` : `today ${td} · ${last}`;
+  };
+  const row = (code, sym, name, list, tot) => {
+    const open = openCode === code;
+    const share = !tot && all.length ? Math.round((list.length / all.length) * 100) : 0;
+    return `<button class="g-row${tot ? ' tot' : ''}" data-code="${code}" aria-expanded="${open}">` +
+      `<span class="g-sym">${esc(sym)}</span><span class="g-name">${esc(name)}<small>${esc(sub(list, tot))}</small></span>` +
+      `<b class="g-n${list.some(isNew) ? ' new' : ''}">${list.length}</b>` +
+      (share ? `<i class="g-bar" style="width:${share}%"></i>` : '') + '</button>' +
+      (open ? `<div class="g-det">${whenList(code, list)}</div>` : '');
+  };
+  let html = row('ALL', 'TOTAL', first ? `since ${P(first).date}` : 'every gesture', all, true);
+  for (const s of series) html += row(s.code, s.sym, gName(s), by[s.code], false);
+  if (!all.length) {
+    html += '<div class="first">' + (KEY
+      ? 'Nothing pressed yet. On the earring: click, then hold the button 5 s — the LED blinks blue. Then CONNECT.'
+      : '') + '</div>';
+  }
+  $('home').innerHTML = html;
+}
+
+// Inside an open gesture: the numbers, the last 14 days, the hours of the day.
+function statsBlock(list) {
+  const dated = list.filter((e) => e.t);
+  const today = P(nowS()).key, d7 = kAdd(today, -6), d30 = kAdd(today, -29);
+  let td = 0, w = 0, m = 0, firstT = 0;
+  const perDay = new Map(), hours = new Array(24).fill(0), wds = new Array(7).fill(0);
+  for (const e of dated) {
+    const p = P(e.t);
+    if (p.key === today) td++;
+    if (p.key >= d7) w++;
+    if (p.key >= d30) m++;
+    perDay.set(p.key, (perDay.get(p.key) || 0) + 1);
+    hours[p.h]++;
+    wds[kWd(p.key)]++;
+    if (!firstT || e.t < firstT) firstT = e.t;
+  }
+  const days = firstT ? Math.max(1, kNum(today) - kNum(P(firstT).key) + 1) : 0;
+  const avg = days ? dated.length / days : 0;
+  let h = '<div class="tiles t4">' + [
+    ['TODAY', td], ['7 DAYS', w], ['30 DAYS', m], ['PER DAY', days ? (avg < 10 ? avg.toFixed(1) : Math.round(avg)) : '–'],
+  ].map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join('') + '</div>';
+  const facts = [];
+  if (firstT) facts.push(`first ${P(firstT).date}`, `${days} ${days === 1 ? 'day' : 'days'}`);
+  if (dated.length >= 5) {
+    const bh = hours.indexOf(Math.max(...hours)), bw = wds.indexOf(Math.max(...wds));
+    facts.push(`busiest hour ${String(bh).padStart(2, '0')}–${String((bh + 1) % 24).padStart(2, '0')}`, `most on ${WDN[bw]}`);
+  }
+  const undated = list.length - dated.length;
+  if (undated) facts.push(`${undated} without time yet`);
+  if (facts.length) h += `<div class="g-line">${esc(facts.join(' · '))}</div>`;
+  if (!dated.length) return h;
+  // last 14 days, oldest left, today right
+  const keys = Array.from({ length: 14 }, (_, i) => kAdd(today, i - 13));
+  const vals = keys.map((k) => perDay.get(k) || 0);
+  const W = Math.max(260, Math.min(640, document.body.clientWidth - 32)), H = 64, gap = 3;
+  const bw = (W - gap * 13) / 14, max = Math.max(1, ...vals);
+  let svg = `<svg width="${W}" height="${H + 30}" viewBox="0 0 ${W} ${H + 30}" role="img" aria-label="per day, last 14 days">`;
+  svg += `<line x1="0" x2="${W}" y1="${H + 12}" y2="${H + 12}" stroke="var(--axis)"/>`;
+  keys.forEach((k, i) => {
+    const v = vals[i], x = i * (bw + gap), bh = v ? Math.max(3, (v / max) * H) : 0;
+    if (v) {
+      svg += `<rect x="${x.toFixed(1)}" y="${(H + 12 - bh).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="${k === today ? 'var(--fg)' : 'var(--bar)'}"/>`;
+      svg += `<text class="v" x="${(x + bw / 2).toFixed(1)}" y="${(H + 8 - bh).toFixed(1)}" text-anchor="middle">${v}</text>`;
+    }
+    svg += `<text x="${(x + bw / 2).toFixed(1)}" y="${H + 26}" text-anchor="middle">${k === today ? 'now' : WDN[kWd(k)][0]}</text>`;
+  });
+  svg += '</svg>';
+  h += `<h3 class="g-h">LAST 14 DAYS</h3><div class="g-chart">${svg}</div>`;
+  // hours of the day, all days together
+  const hm = Math.max(1, ...hours);
+  h += '<h3 class="g-h">TIME OF DAY — all days</h3><div class="hours">' +
+    hours.map((v, i) => `<i title="${String(i).padStart(2, '0')}:00 — ${v}"><b style="opacity:${v ? (0.18 + 0.82 * v / hm).toFixed(2) : 0}"></b></i>`).join('') +
+    '</div><div class="hours-x"><span>00</span><span>06</span><span>12</span><span>18</span></div>';
+  return h;
+}
+
+// When: newest first, grouped by day. In TOTAL each row also shows which gesture it was.
+function whenList(code, list) {
+  let h = '';
+  if (code !== 'ALL' && code !== 'O') {
+    const s = BY_CODE[code];
+    h += `<input class="g-in" data-sym="${esc(s.sym)}" value="${esc(meanings[s.sym] || '')}" maxlength="60"` +
+      ` placeholder="${esc(s.name)} — give it a name" aria-label="name for ${esc(s.name)}">`;
+  }
+  if (!list.length) return h + '<div class="empty">not pressed yet</div>';
+  h += statsBlock(list) + '<h3 class="g-h">WHEN — newest first</h3>';
+  const sorted = list.slice().sort((x, y) => (y.t || 0) - (x.t || 0) || y.first - x.first);
+  const today = P(nowS()).key, yest = kAdd(today, -1);
+  const groups = new Map();
+  for (const e of sorted) { const k = e.t ? P(e.t).key : 'undated'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
+  let rows = 0;
+  for (const [k, es] of groups) {
+    if (rows >= openRows) break;
+    const head = k === 'undated' ? 'NO TIME YET — connect once to date these'
+      : (k === today ? 'TODAY · ' : k === yest ? 'YESTERDAY · ' : '') + `${WDN[kWd(k)].toUpperCase()} ${kDate(k)}`;
+    h += `<div class="t-day"><span>${head}</span><span>${es.length}</span></div>`;
+    if (code === 'ALL') {   // every gesture: one row each, with its symbol and name
+      for (const e of es) {
+        if (rows++ >= openRows) break;
+        h += `<div class="t-row${isNew(e) ? ' new' : ''}"><span class="t-time">${e.t ? P(e.t).time : '—'}</span>` +
+          `<span class="sym">${esc(e.sym)}</span><span class="m">${esc(gName(BY_CODE[e.code]))}</span></div>`;
+      }
+    } else {                // one gesture: the times side by side
+      let w = '';
+      for (const e of es) {
+        if (rows++ >= openRows) break;
+        w += `<span class="t-time${isNew(e) ? ' new' : ''}">${e.t ? P(e.t).time : '—'}</span>`;
+      }
+      h += `<div class="t-wrap">${w}</div>`;
+    }
+  }
+  if (sorted.length > openRows) h += `<button class="more" data-more="1">SHOW ${Math.min(HOME_ROWS, sorted.length - openRows)} MORE</button>`;
+  return h;
 }
 
 function renderDevice(all) {
@@ -1290,9 +1176,9 @@ function renderDevice(all) {
   $('device').innerHTML = [
     ['ON EARRING', d ? d.count : '–', d ? 'gestures stored' : ''],
     ['UNSAVED', unsaved == null ? '–' : unsaved, unsaved ? 'BACKUP marks them saved' : info ? 'all saved' : ''],
-    ['BATTERY', batteryText(d), batterySub(d)],
+    ['BATTERY', batteryText(d), batterySub(d), batteryCls(d)],
     ['LAST CONNECT', last ? ago(last.t) : '–', last ? local(last.t).slice(0, 16) : ''],
-  ].map(([l, v, s]) => `<div><span>${l}</span><b>${esc(v)}</b><small>${esc(s)}</small></div>`).join('');
+  ].map(([l, v, s, c]) => `<div><span>${l}</span><b class="${c || ''}">${esc(v)}</b><small>${esc(s)}</small></div>`).join('');
   const q = { I: 0, F: 0, U: 0 };
   for (const e of all) q[e.q === 'U' ? 'U' : e.q === 'I' ? 'I' : 'F']++;
   const parts = [];
@@ -1303,190 +1189,6 @@ function renderDevice(all) {
   if (KEY) { const lb = store.get('earlog-last-backup', null); parts.push(lb ? `last backup ${ago(lb)}` : 'no backup yet'); }
   if (all.length) parts.push(`clock: ${q.I} exact · ${q.F} estimated${q.U ? ` · ${q.U} undated (connect once to date them)` : ''}`);
   $('devline').textContent = parts.join('  ·  ');
-}
-
-function renderFilters(hasOther) {
-  for (const b of $('range').children) b.classList.toggle('sel', b.dataset.r === view.range);
-  $('chips').innerHTML = SERIES.filter((s) => s.code !== 'O' || hasOther).map((s) =>
-    `<button class="chip${shown(s.code) ? '' : ' off'}" data-code="${s.code}" title="${esc(gName(s))}">${esc(s.sym)}</button>`).join('');
-}
-
-// ── calendar: month grid, one tap opens a day; every section below then shows only that day ──
-const MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
-const monthAdd = (mk, n) => { const [y, m] = mk.split('-').map(Number); return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7); };
-function renderCal(all) {
-  const el = $('cal');
-  el.hidden = view.range !== 'day';
-  if (el.hidden) return;
-  const today = P(nowS()).key;
-  if (!view.day || view.day > today) view.day = today;
-  const month = view.month || view.day.slice(0, 7);
-  const counts = {};
-  for (const e of all) if (e.t && shown(e.code)) { const k = P(e.t).key; counts[k] = (counts[k] || 0) + 1; }
-  const [y, m] = month.split('-').map(Number);
-  const nDays = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  let g = WDN.map((d) => `<span>${d}</span>`).join('') + '<i></i>'.repeat(kWd(month + '-01'));
-  let monthN = 0;
-  for (let d = 1; d <= nDays; d++) {
-    const k = `${month}-${String(d).padStart(2, '0')}`, n = counts[k] || 0;
-    monthN += n;
-    const cls = [n ? 'has' : '', k === today ? 'now' : '', k === view.day ? 'sel' : ''].filter(Boolean).join(' ');
-    g += `<button data-k="${k}"${cls ? ` class="${cls}"` : ''}${k > today ? ' disabled' : ''} aria-label="${kDate(k)}, ${n} gestures">${d}<small>${n || ''}</small></button>`;
-  }
-  el.innerHTML =
-    `<div class="cal-h"><button data-m="-1" aria-label="previous month">‹</button><b>${MONTHS[m - 1]} ${y} · ${monthN}</b>` +
-    `<button data-m="1" aria-label="next month"${month >= today.slice(0, 7) ? ' disabled' : ''}>›</button></div>` +
-    `<div class="cal-g">${g}</div>` +
-    `<div class="cal-d"><button data-s="-1">‹ DAY</button><b>${WDN[kWd(view.day)]} ${kDate(view.day)} · ${counts[view.day] || 0}</b>` +
-    `<button data-s="1"${view.day >= today ? ' disabled' : ''}>DAY ›</button></div>`;
-}
-function openDay(k) {
-  view.range = 'day';
-  view.day = k;
-  view.month = null;
-  showRows = 300;
-  store.set('earlog-view', view);
-  render();
-}
-
-function renderOverview(dated, R, all) {
-  const n = dated.length;
-  const days = new Set(dated.map((e) => P(e.t).key));
-  const ts = dated.map((e) => e.t).sort((a, b) => a - b);
-  const gaps = ts.slice(1).map((t, i) => t - ts[i]);
-  const byHour = new Array(24).fill(0);
-  for (const e of dated) byHour[P(e.t).h]++;
-  const peak = n ? byHour.indexOf(Math.max(...byHour)) : -1;
-  const lastE = all.filter((e) => e.t && shown(e.code)).reduce((m, e) => (!m || e.t > m.t ? e : m), null);
-  const label = { today: 'today', 7: 'last 7 days', 30: 'last 30 days', all: `since ${kDate(R.from)}`,
-    day: `${WDN[kWd(R.from)]} ${kDate(R.from)}` }[view.range];
-  $('overview').innerHTML = [
-    ['TOTAL', n, label],
-    ['PER DAY', (n / R.days).toFixed(n / R.days < 10 ? 1 : 0), `average over ${R.days} d`],
-    ['ACTIVE DAYS', `${days.size}/${R.days}`, '≥ 1 gesture'],
-    ['LAST', lastE ? ago(lastE.t) : '–', lastE ? `${lastE.sym}  ${P(lastE.t).key === P(nowS()).key ? P(lastE.t).time.slice(0, 5) : kShort(P(lastE.t).key) + ' ' + P(lastE.t).time.slice(0, 5)}` : ''],
-    ['MEDIAN GAP', gaps.length ? span(median(gaps)) : '–', 'between gestures'],
-    ['PEAK HOUR', peak >= 0 ? `${String(peak).padStart(2, '0')}–${String((peak + 1) % 24).padStart(2, '0')}` : '–', peak >= 0 ? `${byHour[peak]} gestures` : ''],
-  ].map(([l, v, s]) => `<div><span>${l}</span><b>${esc(v)}</b><small>${esc(s)}</small></div>`).join('');
-}
-
-function renderGestures(all, dated, hasOther) {
-  if (document.activeElement && document.activeElement.dataset && document.activeElement.dataset.sym) return;   // typing a meaning
-  const today = P(nowS()).key;
-  const n = dated.length;
-  $('gest').innerHTML = SERIES.filter((s) => s.code !== 'O' || hasOther).map((s) => {
-    const mine = dated.filter((e) => e.code === s.code);
-    const share = n ? mine.length / n : 0;
-    const lastE = all.filter((e) => e.code === s.code && e.t).reduce((m, e) => (!m || e.t > m.t ? e : m), null);
-    const todayN = all.filter((e) => e.code === s.code && e.t && P(e.t).key === today).length;
-    const med = median(mine.map((e) => e.dur).filter((v) => v > 0));
-    return `<div class="grow"${shown(s.code) ? '' : ' style="opacity:.35"'}>
-      <div class="sym">${esc(s.sym)}</div>
-      <input data-sym="${esc(s.sym)}" value="${esc(meanings[s.sym] || '')}" placeholder="${esc(s.name)} — meaning">
-      <div class="stat"><b>${mine.length}</b><span>${Math.round(share * 100)}%</span>
-        <div class="share"><div style="width:${(share * 100).toFixed(1)}%"></div></div>
-        <span style="white-space:nowrap">today ${todayN} · ${isFinite(med) ? (med / 1000).toFixed(2) + ' s' : '–'} · ${lastE ? ago(lastE.t) : 'never'}</span></div>
-    </div>`;
-  }).join('');
-  for (const inp of document.querySelectorAll('#gest input')) {
-    inp.oninput = () => { meanings[inp.dataset.sym] = inp.value; saveSoon('meanings'); if (renderEvents.last) renderEvents(renderEvents.last); };
-    inp.onblur = () => setTimeout(render, 0);
-  }
-}
-
-function renderTimeline(dated, R, series) {
-  const el = $('timeline');
-  legend($('tlLegend'), series);
-  if (!dated.length) { el.innerHTML = '<div class="empty">nothing in this range</div>'; TIPS.tl = []; $('tlTitle').textContent = 'PER DAY'; return; }
-  let cols, ticks, title;
-  const add = (c, code) => { c.counts[code] = (c.counts[code] || 0) + 1; };
-  if (view.range === 'today' || view.range === 'day') {
-    title = R.from === P(nowS()).key ? 'PER HOUR — today' : `PER HOUR — ${WDN[kWd(R.from)]} ${kDate(R.from)}`;
-    cols = Array.from({ length: 24 }, (_, h) => ({ counts: {}, label: `${String(h).padStart(2, '0')}:00–${String((h + 1) % 24).padStart(2, '0')}:00` }));
-    for (const e of dated) add(cols[P(e.t).h], e.code);
-    ticks = [0, 6, 12, 18].map((h) => [h, String(h).padStart(2, '0')]);
-  } else if (R.days <= 62) {
-    title = 'PER DAY';
-    cols = Array.from({ length: R.days }, (_, i) => { const k = kAdd(R.from, i); return { key: k, counts: {}, label: `${WDN[kWd(k)]} ${kDate(k)}` }; });
-    for (const e of dated) { const i = kDiff(R.from, P(e.t).key); if (cols[i]) add(cols[i], e.code); }
-    const step = R.days <= 10 ? 1 : R.days <= 31 ? 5 : 10;
-    ticks = cols.map((c, i) => [i, R.days <= 10 ? WDN[kWd(c.key)] : kShort(c.key)]).filter(([i]) => (R.days - 1 - i) % step === 0);
-  } else {
-    title = 'PER WEEK';
-    const start = kAdd(R.from, -kWd(R.from));
-    const nW = Math.floor(kDiff(start, R.to) / 7) + 1;
-    cols = Array.from({ length: nW }, (_, i) => { const k = kAdd(start, i * 7); return { key: k, counts: {}, label: `week of ${kDate(k)}` }; });
-    for (const e of dated) add(cols[Math.floor(kDiff(start, P(e.t).key) / 7)], e.code);
-    const step = Math.max(1, Math.ceil(nW / 6));
-    ticks = cols.map((c, i) => [i, kShort(c.key)]).filter(([i]) => (nW - 1 - i) % step === 0);
-  }
-  $('tlTitle').textContent = title;
-  stackChart('tl', el, cols, series, { ticks, aria: title + ', gestures stacked by type' });
-}
-
-function renderHeat(dated) {
-  const el = $('heat');
-  const grid = Array.from({ length: 7 }, () => new Array(24).fill(0));
-  const det = Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => ({})));
-  for (const e of dated) { const p = P(e.t); grid[p.wd][p.h]++; det[p.wd][p.h][e.code] = (det[p.wd][p.h][e.code] || 0) + 1; }
-  const max = Math.max(0, ...grid.flat());
-  if (!max) { el.innerHTML = '<div class="empty">nothing in this range</div>'; $('heatNote').textContent = ''; TIPS.heat = []; return; }
-  const width = W(el), padL = 24, padT = 14, cw = (width - padL - 4) / 24, ch = 16;
-  const height = padT + 7 * ch + 30;
-  let out = '';
-  [0, 6, 12, 18].forEach((h) => { out += T(padL + h * cw + 1, padT - 4, String(h).padStart(2, '0')); });
-  const tips = [];
-  for (let d = 0; d < 7; d++) {
-    out += T(0, padT + d * ch + 11, WDN[d]);
-    for (let h = 0; h < 24; h++) {
-      const v = grid[d][h];
-      const fill = v ? SEQ[Math.min(5, Math.ceil((v / max) * 6) - 1)] : 'var(--track)';
-      const i = tips.length;
-      tips.push({ title: `${WDN[d]} ${String(h).padStart(2, '0')}:00–${String((h + 1) % 24).padStart(2, '0')}:00`,
-        rows: [{ v, label: v === 1 ? 'gesture' : 'gestures' }].concat(SERIES.filter((s) => det[d][h][s.code]).map((s) => ({ v: det[d][h][s.code], label: `${s.sym}  ${gName(s)}` }))) });
-      out += `<rect class="cell" data-c="heat" data-i="${i}" x="${padL + h * cw + 1}" y="${padT + d * ch + 1}" width="${Math.max(1, cw - 2)}" height="${ch - 2}" rx="2" fill="${fill}"/>`;
-    }
-  }
-  const ly = padT + 7 * ch + 12;
-  out += T(padL, ly + 8, 'fewer');
-  SEQ.forEach((c, i) => { out += `<rect x="${padL + 44 + i * 16}" y="${ly}" width="14" height="10" rx="2" fill="${c}"/>`; });
-  out += T(padL + 44 + 6 * 16 + 4, ly + 8, `more (max ${max} per hour)`);
-  TIPS.heat = tips;
-  el.innerHTML = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="gestures by weekday and hour">${out}</svg>`;
-  const byD = grid.map((r) => r.reduce((a, b) => a + b, 0));
-  const busyD = byD.indexOf(Math.max(...byD));
-  const quietHours = [];
-  for (let h = 0; h < 24; h++) if (grid.every((r) => !r[h])) quietHours.push(h);
-  $('heatNote').textContent = `busiest weekday: ${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][busyD]} (${byD[busyD]})` +
-    (quietHours.length && quietHours.length < 24 ? ` · never used: ${hourRuns(quietHours)}` : '');
-}
-function hourRuns(hs) {
-  const runs = [];
-  for (const h of hs) { const r = runs[runs.length - 1]; if (r && r[1] === h - 1) r[1] = h; else runs.push([h, h]); }
-  return runs.map(([a, b]) => `${String(a).padStart(2, '0')}–${String((b + 1) % 24).padStart(2, '0')} h`).join(', ');
-}
-
-function renderHold(dated) {
-  const el = $('hold');
-  const ser = [BY_CODE.C, BY_CODE.L].filter((s) => shown(s.code));
-  legend($('holdLegend'), ser);
-  const singles = dated.filter((e) => e.hold != null && (e.code === 'C' || e.code === 'L') && shown(e.code));
-  if (!singles.length) { el.innerHTML = '<div class="empty">no clicks or long presses in this range</div>'; $('holdNote').textContent = ''; TIPS.hold = []; return; }
-  const BIN = 50, NB = 40;   // 0–2 s in 50 ms bins, then one bin for ≥ 2 s
-  const cols = Array.from({ length: NB + 1 }, (_, i) => ({ counts: {}, label: i < NB ? `held ${i * BIN}–${(i + 1) * BIN} ms` : 'held ≥ 2000 ms' }));
-  for (const e of singles) { const i = Math.min(NB, Math.floor(e.hold / BIN)); cols[i].counts[e.code] = (cols[i].counts[e.code] || 0) + 1; }
-  const thr = settings.long;
-  stackChart('hold', el, cols, ser, {
-    height: 130, marker: Math.min(NB, thr / BIN), markerLabel: `long ≥ ${thr} ms`, labelMax: false,
-    ticks: [[0, '0'], [10, '0.5'], [20, '1'], [30, '1.5'], [NB, '2 s+']], aria: 'hold time of single presses',
-  });
-  const c = singles.filter((e) => e.code === 'C').map((e) => e.hold), l = singles.filter((e) => e.code === 'L').map((e) => e.hold);
-  const near = singles.filter((e) => Math.abs(e.hold - thr) <= 100).length;
-  const parts = [];
-  if (c.length) parts.push(`clicks: median ${Math.round(median(c))} ms`);
-  if (l.length) parts.push(`long presses: median ${Math.round(median(l))} ms`);
-  parts.push(near ? `${near} within ±100 ms of the threshold — if gestures come out wrong, move the threshold away from your habit` : 'none close to the threshold');
-  $('holdNote').textContent = parts.join(' · ');
 }
 
 function renderBattery() {
@@ -1699,247 +1401,11 @@ function lastWear() {
 // minutes that count for the noise dose: on the ear, or unknown (no motion data); never "not worn"
 const doseReads = (rs) => rs.filter((r) => r.worn !== 0);
 
-function renderSenseTiles() {
-  const el = $('sense');
-  el.hidden = !hasSensors();
-  if (el.hidden) return;
-  const live = !!rxChar && !!info;
-  let lastT = null, lastR = null, lastW = null;
-  for (const r of env.values()) {
-    if (!r.t) continue;
-    if (r.k === 'W') { if (!lastW || r.t > lastW.t) lastW = r; if (r.temp != null && (!lastT || r.t > lastT.t)) lastT = { t: r.t, v: r.temp }; continue; }
-    if (r.c) { for (let i = 14; i >= 0; i--) if (r.c[i] != null) { const t = r.t + (i + 1) * r.slot; if (!lastT || t > lastT.t) lastT = { t, v: r.c[i] }; break; } }
-    else { const te = r.t + 15 * r.slot; if (r.temp != null && (!lastT || te > lastT.t)) lastT = { t: te, v: r.temp }; }
-    for (let i = r.l.length - 1; i >= 0; i--) if (r.l[i]) { const t = r.t + (i + 1) * r.slot; if (!lastR || t > lastR.t) lastR = { t, db: dbOf(r.l[i]) }; break; }
-  }
-  const temp = live && info.temp != null ? { v: info.temp, s: 'now · chip, not air' } : lastT ? { v: lastT.v, s: ago(lastT.t) } : null;
-  const nz = live && info.lvl ? { db: dbOf(info.lvl), s: 'now' } : lastR ? { db: lastR.db, s: ago(lastR.t) } : null;
-  const today = P(nowS()).key;
-  const sd = sensorData({ from: today, to: today, days: 1 });
-  const lx = lex8(doseReads(sd.reads));
-  const lw = lastWear();
-  let wornV = '–', wornS = 'needs fw 1.8 (motion)';
-  if (live && info.worn != null) { wornV = info.worn ? 'ON EAR' : 'OFF'; wornS = lw.state === info.worn && lw.since ? `now · since ${hhmm(lw.since)}` : 'now'; }
-  else if (lw.state != null) { wornV = lw.state ? 'ON EAR' : 'OFF'; wornS = `since ${hhmm(lw.since)} · ${ago(lw.at)}`; }
-  const on = sd.mins.filter((m) => m.worn === 1).reduce((a, m) => a + m.slot / 60, 0);
-  const known = sd.mins.some((m) => m.worn != null);
-  const tiles = [
-    ['CHIP TEMP', temp ? fmtC(temp.v) : '–', temp ? temp.s : '', false],
-    ['NOISE', nz ? fmtDb(nz.db) : '–', `${nz ? nz.s + ' · ' : ''}warns at ${noise.warnDb}`, nz && nz.db >= noise.warnDb],
-    ['DEVICES', lastW ? lastW.n : '–', lastW ? `${lastW.near} close${hasKinds(lastW) ? ` · ${lastW.phones} phones` : ''} · ${ago(lastW.t)}` : 'after the next gesture', false],
-    ['WORN', wornV, wornS, false],
-    ['ON EAR TODAY', known ? hm(on) : '–', known ? `off = ${wearCfg.idle} min still` : '', false],
-    ['DOSE TODAY', lx == null ? '–' : fmtDb(lx), 'LEX,8h · EU 80/85', lx != null && lx >= 85],
-  ];
-  el.innerHTML = tiles.map(([l, v, s, hot]) => `<div><span>${l}</span><b${hot ? ' class="hot"' : ''}>${esc(v)}</b><small>${esc(s)}</small></div>`).join('');
-}
-
-function renderSensors(R, dated) {
-  if (!hasSensors()) { TIPS.wit = TIPS.noise = TIPS.temp = TIPS.worn = []; return; }
-  const sd = sensorData(R);
-  const B = binsOf(R);
-  const label = R.days === 1 ? `${WDN[kWd(R.from)]} ${kDate(R.from)}` : `${kDate(R.from)} – ${kDate(R.to)}`;
-
-  // WITNESS — raw: what the radio heard at each press, no interpretation
-  const ws = sd.wits.filter((w) => !(w.flags & 1));
-  const busy = sd.wits.length - ws.length;
-  const MAXP = 150;
-  const all = sd.wits, shownW = all.slice(-MAXP);
-  const evOf = new Map();
-  for (const e of dated) evOf.set(e.first, e);
-  const evW = (w) => (w.log === logId ? evOf.get(w.g) : null);
-  $('witTitle').textContent = 'WITNESS — devices heard at every press, close (≈ 1–2 m) in white' + (all.length > MAXP ? ` · chart: last ${MAXP} of ${all.length}` : '');
-  if (!all.length) { $('witChart').innerHTML = '<div class="empty">no witness in this range</div>'; $('witNote').textContent = ''; $('witTable').innerHTML = ''; TIPS.wit = []; }
-  else {
-    const when = (t) => (R.days === 1 ? P(t).time.slice(0, 5) : `${kShort(P(t).key)} ${P(t).time.slice(0, 5)}`);
-    const nw = shownW.length, nt = nw >= 12 ? 4 : nw >= 6 ? 3 : Math.min(2, nw), ticks = [];   // labels never on neighbouring columns
-    for (let k = 0; k < nt; k++) { const i = nt === 1 ? 0 : Math.round((k * (nw - 1)) / (nt - 1)); ticks.push([i, when(shownW[i].t)]); }
-    colChart('wit', $('witChart'), shownW.map((w) => {
-      const e = evW(w);
-      const head = `${WDN[kWd(P(w.t).key)]} ${P(w.t).date} ${P(w.t).time}${e ? `  ${e.sym}  ${meanings[e.sym] || BY_CODE[e.code].name}` : ''}`;
-      if (w.flags & 1) return { v: 0, label: head, rows: [{ v: '–', label: 'radio busy, no listen' }] };
-      return { v: w.n, v2: w.near, label: head, rows: rawRows(w) };
-    }), { ticks, aria: 'devices heard at each press' });
-    $('witNote').textContent = `${ws.length} presses witnessed · ${dated.length} gestures in this range` +
-      (busy ? ` · ${busy} listens failed (radio busy)` : '') + ' · counts only: no address, name or content is kept';
-    $('witTable').innerHTML = witTable(all, evW, R.days === 1);
-  }
-
-  // WORN
-  const wm = sd.mins.filter((m) => m.worn != null);
-  if (!wm.length) {
-    $('wornTitle').textContent = 'WORN';
-    $('worn').innerHTML = `<div class="empty">${sd.mins.length || !sd.reads.length ? 'no motion readings in this range' : 'needs firmware 1.8 (motion sensor)'}</div>`;
-    $('wornNote').textContent = '';
-    TIPS.worn = [];
-  } else {
-    const perH = R.days > 1;   // per day / week: hours; one day: minutes per hour
-    $('wornTitle').textContent = `WORN — ${perH ? 'hours' : 'minutes'} on the ear per ${B.unit.toLowerCase()}`;
-    const per = Array.from({ length: B.n }, () => ({ on: 0, off: 0 }));
-    for (const m of wm) { const i = B.of(m.x); if (per[i]) per[i][m.worn ? 'on' : 'off'] += m.slot / 60; }
-    colChart('worn', $('worn'), per.map((c, i) => ({
-      v: perH ? Math.round((c.on / 60) * 10) / 10 : Math.round(c.on), label: B.label(i),
-      rows: c.on + c.off ? [{ v: hm(c.on), label: 'on the ear' }, { v: hm(c.off), label: 'not worn' }] : [{ v: '–', label: 'no motion readings' }],
-    })), { ticks: B.ticks, aria: 'time on the ear', fmt: (v) => (perH ? v + ' h' : v) });
-    // stretches off the ear: consecutive "not worn" minutes
-    const offs = [];
-    let cur = null;
-    for (const m of wm) {
-      if (m.worn === 0 && cur && m.t - cur.t1 <= 1.5 * m.slot) cur.t1 = m.t;
-      else if (m.worn === 0) offs.push((cur = { t0: m.t - m.slot, t1: m.t }));
-      else cur = null;
-    }
-    const onMin = wm.filter((m) => m.worn).reduce((a, m) => a + m.slot / 60, 0), offMin = wm.length ? wm.filter((m) => !m.worn).reduce((a, m) => a + m.slot / 60, 0) : 0;
-    const longest = offs.reduce((a, o) => (!a || o.t1 - o.t0 > a.t1 - a.t0 ? o : a), null);
-    const stamp2 = (t) => (R.days === 1 ? hhmm(t) : `${kShort(P(t).key)} ${hhmm(t)}`);
-    $('wornNote').textContent = `on the ear ${hm(onMin)} · not worn ${hm(offMin)} · taken off ${offs.length}×` +
-      (R.days === 1 && offs.length && offs.length <= 6 ? ` (${offs.map((o) => `${hhmm(o.t0)}–${hhmm(o.t1)}`).join(', ')})`
-        : longest ? ` · longest off ${hm((longest.t1 - longest.t0) / 60)} from ${stamp2(longest.t0)}` : '') +
-      ` · not worn = ${wearCfg.idle} still minutes or more; asleep with it on looks the same`;
-  }
-
-  // NOISE
-  const lim = noise.warnDb;
-  if (!sd.reads.length) { $('noise').innerHTML = '<div class="empty">no noise readings in this range</div>'; $('noiseNote').textContent = ''; TIPS.noise = []; $('noiseTitle').textContent = 'NOISE'; }
-  else if (R.days === 1) {
-    $('noiseTitle').textContent = `NOISE — one reading per minute, ${label}`;
-    lineChart('noise', $('noise'), sd.reads.map((r) => ({ x: r.x, y: r.db, t: r.t })), {
-      days: 1, gap: 4 / 1440, ref: lim, refLabel: `LED warning ${lim} dB`, agg: 'max', step: 10, hot: (p) => p.y >= lim,
-      fmt: fmtDb, what: 'loudness', ticks: lineTicks(R), aria: 'loudness per minute' });
-    const loud = sd.reads.reduce((m, r) => (!m || r.db > m.db ? r : m), null), over = sd.reads.filter((r) => r.db >= lim).length;
-    const dr = doseReads(sd.reads), lx = lex8(dr), offN = sd.reads.length - dr.length;
-    $('noiseNote').textContent = `${sd.reads.length} readings · loudest ${fmtDb(loud.db)} at ${hhmm(loud.t)} · ${over} at or above ${lim} dB · ` +
-      `LED warned ${sd.warns}× · LEX,8h on the ear ≈ ${fmtDb(lx)}${offN ? ` (${offN} readings while not worn left out)` : ''} · EU workplace action values 80 / 85 dB(A), limit 87`;
-  } else {
-    $('noiseTitle').textContent = `NOISE — minutes at or above ${lim} dB, per ${B.unit.toLowerCase()}`;
-    const per = Array.from({ length: B.n }, () => []);
-    for (const r of sd.reads) { const i = B.of(r.x); if (per[i]) per[i].push(r); }
-    const days = new Map();   // daily LEX,8h, on the ear
-    for (const r of doseReads(sd.reads)) { const k = Math.floor(r.x); if (!days.has(k)) days.set(k, []); days.get(k).push(r); }
-    let worst = null;
-    for (const [k, rs] of days) { const v = lex8(rs); if (!worst || v > worst.v) worst = { k, v }; }
-    colChart('noise', $('noise'), per.map((a, i) => {
-      const loudMin = Math.round(a.filter((r) => r.db >= lim).reduce((s, r) => s + r.slot, 0) / 60);
-      return { v: loudMin, label: B.label(i), rows: a.length ? [{ v: loudMin, label: `min ≥ ${lim} dB` }, { v: a.length, label: 'readings' },
-        { v: fmtDb(Math.max(...a.map((r) => r.db))), label: 'loudest' }, { v: fmtDb(lex8(doseReads(a))), label: 'LEX,8h on the ear' }] : [{ v: 0, label: 'no readings' }] };
-    }), { ticks: B.ticks, aria: 'minutes above the warning level' });
-    $('noiseNote').textContent = `${sd.reads.length} readings · LED warned ${sd.warns}× · loudest day ${worst ? `${kDate(kAdd(R.from, worst.k))}, LEX,8h ≈ ${fmtDb(worst.v)}` : '–'}` +
-      ' (EU workplace action values 80 / 85 dB(A), limit 87)';
-  }
-
-  // TEMPERATURE
-  if (!sd.temps.length) { $('temp').innerHTML = '<div class="empty">no temperature in this range</div>'; $('tempNote').textContent = ''; TIPS.temp = []; $('tempTitle').textContent = 'CHIP TEMPERATURE'; }
-  else {
-    $('tempTitle').textContent = `CHIP TEMPERATURE — ${label}`;
-    // the regular readings (every minute; fw 1.7: every quarter hour) make the line; readings at gestures
-    // (right after the radio listened) only if there are no others
-    const tq = sd.temps.filter((p) => !p.w), tl = tq.length ? tq : sd.temps;
-    const perMin = tl.some((p) => p.min);
-    lineChart('temp', $('temp'), tl.map((p) => ({ x: p.x, y: p.v, t: p.t })), {
-      days: R.days, gap: perMin ? (R.days === 1 ? 4 / 1440 : 0.01) : (R.days === 1 ? 50 / 1440 : 0.05), step: 2, fmt: fmtC, what: 'chip',
-      ticks: lineTicks(R), aria: 'chip temperature' });
-    const vs = tl.map((p) => p.v);
-    const onT = tl.filter((p) => p.worn === 1).map((p) => p.v), offT = tl.filter((p) => p.worn === 0).map((p) => p.v);
-    $('tempNote').textContent = `lowest ${fmtC(Math.min(...vs))} · median ${fmtC(median(vs))} · highest ${fmtC(Math.max(...vs))}` +
-      (onT.length && offT.length ? ` · median on the ear ${fmtC(median(onT))}, not worn ${fmtC(median(offT))}` : '') +
-      ' · the chip on your ear: between skin and air, a little above both while the radio works';
-  }
-}
-
-// Device kinds (fw ≥ 2.0): counts by what the advertisement says the device is. Raw counts, no
-// guess at people: many Android phones and most laptops send nothing while idle.
 const hasKinds = (w) => w && w.phones != null;
 const otherOf = (w) => Math.max(0, w.n - w.phones - w.watches - w.audio - w.computers - w.home - w.tags);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const KINDS = [['watches', 'watch', 'watches'], ['audio', 'earbuds / headphones', 'earbuds / headphones'], ['computers', 'computer', 'computers'],
   ['home', 'TV / speaker / console', 'TVs / speakers / consoles'], ['tags', 'tracking tag', 'tracking tags']];
-function rawRows(w) {   // tooltip rows: everything the record holds
-  const rows = [{ v: w.n, label: 'devices heard' }, { v: w.near, label: 'close (≈ 1–2 m)' }];
-  if (w.max > -128 && w.n) rows.push({ v: w.max + ' dBm', label: 'strongest' });
-  if (hasKinds(w)) {
-    rows.push({ v: w.phones, label: 'phones' }, { v: w.phonesNear, label: 'phones close' });
-    for (const [k, , many] of KINDS) rows.push({ v: w[k], label: many });
-    rows.push({ v: otherOf(w), label: 'other / unknown' });
-  } else rows.push({ v: w.tags, label: 'tracking tags' });
-  for (const [m, k] of [['Apple', 'apple'], ['Google', 'google'], ['Microsoft', 'microsoft'], ['Samsung', 'samsung']]) rows.push({ v: w[k], label: m });
-  rows.push({ v: w.named, label: 'sent a name' });
-  if (w.l) rows.push({ v: fmtDb(dbOf(w.l)), label: 'loudness' });
-  if (w.temp != null) rows.push({ v: fmtC(w.temp), label: 'chip' });
-  return rows;
-}
-function witText(w) {
-  if (w.flags & 1) return 'radio busy — no witness';
-  const parts = [plural(w.n, 'device', 'devices'), `${w.near} close`];
-  if (w.max > -128 && w.n) parts.push(`${w.max} dBm`);
-  if (hasKinds(w)) {
-    parts.push(`${plural(w.phones, 'phone', 'phones')}${w.phonesNear ? ` (${w.phonesNear} close)` : ''}`);
-    for (const [k, one, many] of KINDS) if (w[k]) parts.push(plural(w[k], one, many));
-    if (otherOf(w)) parts.push(`${otherOf(w)} other`);
-  } else if (w.tags) parts.push(plural(w.tags, 'tag', 'tags'));
-  const mk = makers(w);
-  if (mk.length) parts.push(mk.map(([m, n]) => `${m} ${n}`).join(' '));
-  if (w.l) parts.push(fmtDb(dbOf(w.l)));
-  if (w.temp != null) parts.push(fmtC(w.temp));
-  return parts.join(' · ');
-}
-// One row per press, newest first. Scrolls sideways on the phone; the time column stays.
-const WIT_COLS = [['DEVICES', 'devices heard'], ['CLOSE', 'close, ≈ 1–2 m'], ['dBm', 'strongest signal'], ['PHONES', 'phones'],
-  ['PH. CLOSE', 'phones close'], ['WATCH', 'watches'], ['AUDIO', 'earbuds / headphones'], ['COMP', 'computers'], ['HOME', 'TV / speaker / console'],
-  ['TAGS', 'tracking tags'], ['OTHER', 'other / unknown'], ['APPLE', 'Apple'], ['GOOGLE', 'Google'], ['MSFT', 'Microsoft'], ['SAMSUNG', 'Samsung'],
-  ['NAMED', 'sent a name'], ['dB', 'loudness'], ['°C', 'chip temperature']];
-const WIT_MAXROWS = 300;
-function witTable(wits, evW, oneDay) {
-  const list = wits.slice().sort((a, b) => b.t - a.t || b.seq - a.seq);
-  const td = (v) => (v === '' || v == null ? '<td class="z">–</td>' : `<td${v === 0 ? ' class="z"' : ''}>${esc(v)}</td>`);
-  const rows = list.slice(0, WIT_MAXROWS).map((w) => {
-    const e = evW(w);
-    const tm = oneDay ? P(w.t).time : `${kShort(P(w.t).key)} ${P(w.t).time.slice(0, 5)}`;
-    const head = `<td>${esc(tm)}</td><td class="g">${esc(e ? e.sym : '')}</td>`;
-    if (w.flags & 1) return `<tr>${head}<td colspan="${WIT_COLS.length}" style="text-align:left" class="z">radio busy, no listen</td></tr>`;
-    const k = hasKinds(w);
-    const vals = [w.n, w.near, w.max > -128 && w.n ? w.max : '',
-      k ? w.phones : '', k ? w.phonesNear : '', k ? w.watches : '', k ? w.audio : '', k ? w.computers : '', k ? w.home : '',
-      w.tags, k ? otherOf(w) : '', w.apple, w.google, w.microsoft, w.samsung, w.named,
-      w.l ? Math.round(dbOf(w.l)) : '', w.temp != null ? w.temp.toFixed(1) : ''];
-    return `<tr>${head}${vals.map(td).join('')}</tr>`;
-  });
-  return `<table><thead><tr><th>TIME</th><th title="gesture">G</th>${WIT_COLS.map(([h, t]) => `<th title="${esc(t)}">${esc(h)}</th>`).join('')}</tr></thead>` +
-    `<tbody>${rows.join('')}</tbody></table>` +
-    (list.length > WIT_MAXROWS ? `<div class="note more">newest ${WIT_MAXROWS} of ${list.length} — SENSOR CSV (DATA tab) has all of them</div>` : '');
-}
-function witLine(w) { return w ? `<span class="w">${esc(witText(w))}</span>` : ''; }
-function renderEvents(evs) {
-  renderEvents.last = evs;
-  const list = evs.slice().sort((a, b) => (b.t || 0) - (a.t || 0) || b.first - a.first);
-  $('evTitle').textContent = `EVENTS — ${list.length}`;
-  if (!list.length) { $('events').innerHTML = '<div class="empty">nothing in this range</div>'; return; }
-  const witOf = new Map();   // gesture seq → its witness (this log only)
-  for (const r of env.values()) if (r.k === 'W' && r.log === logId) witOf.set(r.g, r);
-  const groups = new Map();
-  for (const e of list) { const k = e.t ? P(e.t).key : 'undated'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
-  let html = '', rows = 0;
-  for (const [k, es] of groups) {
-    if (rows >= showRows) break;
-    const cnt = {};
-    for (const e of es) cnt[e.code] = (cnt[e.code] || 0) + 1;
-    const head = k === 'undated' ? 'NO TIME YET — connect once after a reset to date these' : `${WDN[kWd(k)]} ${kDate(k)}`;
-    const jump = k !== 'undated' && !(view.range === 'day' && view.day === k);
-    html += `<div class="day"${jump ? ` data-k="${k}" title="open this day in the calendar"` : ''}><span>${head}</span><span class="dc"><span>${es.length}</span>${SERIES.filter((s) => cnt[s.code]).map((s) =>
-      `<span>${esc(s.sym)} ${cnt[s.code]}</span>`).join('')}</span></div>`;
-    for (const e of es) {
-      if (rows++ >= showRows) break;
-      const recent = e.live && Date.now() - (e.rx || 0) < 60000;
-      html += `<div class="ev${recent ? ' live' : ''}"><span class="t">${e.t ? P(e.t).time : '—'}</span>` +
-        `<span class="sym">${esc(e.sym)}</span>` +
-        `<span class="m">${esc(meanings[e.sym] || '')}</span><span class="d">${(e.dur / 1000).toFixed(2)} s</span>` +
-        `<span class="q" title="I exact · F estimated · U undated">${e.q}</span>${witLine(witOf.get(e.first))}</div>`;
-    }
-  }
-  if (list.length > showRows) html += `<button class="more" id="more">SHOW ${Math.min(300, list.length - showRows)} MORE</button>`;
-  $('events').innerHTML = html;
-  if ($('more')) $('more').onclick = () => { showRows += 300; renderEvents(evs); };
-}
-
 // ── incoming lines ───────────────────────────────────────────────
 function setLogId(id) {
   if (logId === id) return;
@@ -1984,8 +1450,8 @@ function onLine(line) {
       if (f[8] !== undefined) setTiming(+f[8], +f[9]);
       if (info.ignored) log(`${info.ignored} unrecognised gestures ignored since the earring powered up`);
       if (ledBlue(info.fw)) {   // nRF fw ≥ 1.2: blue LED while a phone is connected
-        $('state').textContent = `connected · ${info.name} · earring LED blue — END SESSION when done`;
-        log('earring LED: blue while this phone is connected · END SESSION (or closing the page) turns it off');
+        $('state').textContent = `connected · ${info.name} · LED blue until you DISCONNECT`;
+        log('earring LED: steady blue while this phone is connected · DISCONNECT ends the session and turns it off');
       }
       render();
       break;
@@ -1993,9 +1459,7 @@ function onLine(line) {
     case 'R': addPress(f, 'backlog'); persistSoon(); scheduleRender(); break;
     case 'P':
       addPress(f, 'live');
-      livePresses.push({ seq: +f[1], t: +f[2], code: f[7] && BY_CODE[f[7]] ? f[7] : 'O', rx: nowS() });
-      if (livePresses.length > 50) livePresses.shift();
-      setTimeout(renderLive, 8500);   // "no witness" if none came
+      setTimeout(render, NEW_MS + 500);   // its red marking goes again
       if (info) info.count = Math.max(info.count, +f[1] + 1);
       persistSoon();
       render();
@@ -2005,12 +1469,11 @@ function onLine(line) {
     case 'Q':
     case 'W':
       addEnv(f);
-      if (envFetching) { envFetching.n++; scheduleRender(); } else { render(); renderLive(); }
+      if (envFetching) envFetching.n++;
+      scheduleRender();
       break;
     case 'LV':
-      addLive(+f[1]);
-      if (silence && silence.skip-- <= 0) { silence.got.push(+f[1]); if (silence.got.length >= SILENCE_N) silenceDone(); }
-      break;
+      break;   // live loudness: only on the full page
     case 'ENDE': {
       const asked = envFetching ? envFetching.from : null, n = envFetching ? envFetching.n : 0;
       envFetching = null;
@@ -2042,7 +1505,7 @@ function onLine(line) {
       log(`noise on earring: offset ${(+f[1] / 10).toFixed(1)} dB, LED warning at ${f[2]} dB` + (f[3] !== undefined ? `, floor ${+f[3] ? f[3] : 'not measured'}` : ''));
       render();
       break;
-    case 'MIC': micResult(f); break;
+    case 'MIC': log('mic check: ' + line); break;
     case 'BAT':
       if (info) {
         info.mv = +f[1];
@@ -2114,20 +1577,18 @@ function setConnected(on) {
   $('state').textContent = on ? `connected · ${device.name || 'EARLOG'}` : 'click, then hold the earring button 5 s, then CONNECT';
   $('state').className = on ? 'on' : '';
   $('connect').textContent = on ? 'DISCONNECT' : 'CONNECT';
-  const nowTab = document.querySelector('#tabs [data-tab="now"]');
-  if (nowTab) nowTab.classList.toggle('dot', on);
-  $('end').disabled = !on;
   $('all').disabled = !on;
   $('resetAll').disabled = !on;
-  if (!on) { rxChar = null; $('long').disabled = $('gap').disabled = true; envFetching = null; calPending = null; liveBuf = []; livePresses = []; }
-  renderLive();
-  const noiseOk = on && info && (info.sensors & 2);
-  $('calRef').disabled = $('calBtn').disabled = $('warnDb').disabled = !noiseOk;
-  if (!on && silence) { clearTimeout(silence.timer); silence = null; $('silenceBtn').textContent = 'MEASURE SILENCE'; }
-  $('silenceBtn').disabled = $('micBtn').disabled = !(noiseOk && info.floorOk);
+  if (!on) { rxChar = null; $('long').disabled = $('gap').disabled = true; envFetching = null; calPending = null; }
+  if (KEY) render();   // strip: CONNECTED / LAST SYNC, battery flashing only while connected
 }
 async function connect() {
-  if (device && device.gatt.connected) { device.gatt.disconnect(); return; }
+  if (device && device.gatt.connected) {   // DISCONNECT: the earring ends its session (LED off), then the link goes
+    const d = device;
+    if (rxChar) send('Z').catch(() => {});
+    setTimeout(() => { if (d.gatt.connected) d.gatt.disconnect(); }, 1200);
+    return;
+  }
   if (!KEY) return;   // locked: nowhere to store what arrives
   try {
     if (!device) {
@@ -2252,42 +1713,6 @@ async function exportRaw() {
 
 // One row per reading: each minute (loudness, temperature, motion, worn), witness (each gesture);
 // fw 1.7 records also give a temperature row per quarter hour.
-async function exportSensors() {
-  wearStates();
-  const lines = ['kind,local_date,local_time,utc_iso,quality,loudness_db,chip_temp_c,moved,turn_class,worn,led_warnings,' +
-    'devices_around,close,strongest_dbm,apple,google,microsoft,samsung,named,tags,gesture_seq,earring_series,record_seq,' +
-    'phones,phones_close,watches,earbuds_headphones,computers,tv_home,other_unknown'];
-  const rows = [];
-  const blank = (n) => new Array(n).fill('');
-  for (const r of env.values()) {
-    if (r.k === 'Q') {
-      for (let i = 0; i < 15; i++) {
-        const l = r.l[i], c = r.c ? r.c[i] : null, m = r.m ? r.m[i] : null, w = wornAt(r, i);
-        if (!l && c == null && m == null) continue;
-        rows.push({ t: r.t + (i + 1) * r.slot, c: ['minute', r.q, l ? dbOf(l).toFixed(1) : '', c != null ? c.toFixed(1) : '',
-          m != null ? ((m & 8) ? 1 : 0) : '', m != null ? m & 7 : '', w == null ? '' : w, i === 14 && r.warn ? r.warn : '',
-          ...blank(9), '', r.id, r.seq, ...blank(7)] });
-      }
-      if (!r.c && (r.temp != null || r.warn)) rows.push({ t: r.t + 15 * r.slot, c: ['temperature', r.q, '', r.temp != null ? r.temp.toFixed(1) : '', '', '', '', r.warn || 0, ...blank(9), '', r.id, r.seq, ...blank(7)] });
-    } else {
-      const ok = !(r.flags & 1);
-      rows.push({ t: r.t, c: ['witness', r.q, r.l ? dbOf(r.l).toFixed(1) : '', r.temp != null ? r.temp.toFixed(1) : '', '', '', '', '',
-        ok ? r.n : '', ok ? r.near : '', ok && r.max > -128 ? r.max : '', ok ? r.apple : '', ok ? r.google : '', ok ? r.microsoft : '',
-        ok ? r.samsung : '', ok ? r.named : '', ok ? r.tags : '', r.g, r.id, r.seq,
-        ...(ok && hasKinds(r) ? [r.phones, r.phonesNear, r.watches, r.audio, r.computers, r.home, otherOf(r)] : blank(7))] });
-    }
-  }
-  rows.sort((a, b) => a.t - b.t);
-  for (const { t, c } of rows) {
-    const p = t ? P(t) : null;
-    lines.push([c[0], p ? p.date : '', p ? p.time : '', t ? new Date(t * 1000).toISOString() : ''].concat(c.slice(1)).map(csvCell).join(','));
-  }
-  await deliver(`earlog_sensors_${stamp()}.csv`, lines.join('\n') + '\n');
-}
-
-// ── encrypted backup ─────────────────────────────────────────────
-// One file with every log, the battery history and the gesture meanings, sealed with the same key as
-// this phone's storage. The file says how the key was made (salt, rounds) but holds nothing readable.
 async function exportBackup() {
   if (!KEY) return;
   await flush();
@@ -2331,7 +1756,7 @@ async function restoreBackup(fileObj) {
   if (!payload) {
     log(keys.length ? 'restore: wrong passphrase for this backup'
                     : 'restore: this backup was made with another passphrase — type it in the field under RESTORE BACKUP, then choose the file again');
-    showTab('data');
+    openMore('save');
     $('bpw').focus();
     return;
   }
@@ -2409,50 +1834,7 @@ twoTap($('resetAll'), () => {
   try { await send('WIPE'); } catch (e) { wipePending = null; log('error: ' + e.message); }
 });
 
-// ── tabs and layout ──────────────────────────────────────────────
-// One category on screen at a time, chosen in the bar at the bottom. Hold a tab, or a section's title, for
-// half a second (finger still), then drag: the order changes and is kept in this browser (nothing personal).
-const TABS = ['now', 'gestures', 'events', 'witness', 'senses', 'data'];
-const FILTER_TABS = ['gestures', 'events', 'witness', 'senses'];   // the range and gesture filters apply here
-const SENSOR_TABS = ['witness', 'senses'];                         // only with a sensor earring
-const layout = Object.assign({ tabs: null, cards: {} }, store.get('earlog-layout', {}));
-const tabBtn = (t) => document.querySelector(`#tabs [data-tab="${t}"]`);
-const DEFAULT_LAYOUT = {
-  tabs: [...document.querySelectorAll('#tabs button')].map((b) => b.dataset.tab),
-  cards: Object.fromEntries([...document.querySelectorAll('.pane')].map((p) => [p.dataset.tab, [...p.querySelectorAll(':scope > .card')].map((c) => c.dataset.card)])),
-};
-function showTab(t) {
-  if (!TABS.includes(t) || tabBtn(t).hidden) t = 'now';
-  view.tab = t;
-  store.set('earlog-view', view);
-  for (const p of document.querySelectorAll('.pane')) p.hidden = p.dataset.tab !== t;
-  for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('sel', b.dataset.tab === t);
-  $('filterBox').hidden = !FILTER_TABS.includes(t);
-  hideTip();
-  scrollTo(0, 0);
-}
-function tabsVisible() {
-  const s = hasSensors();
-  for (const t of SENSOR_TABS) tabBtn(t).hidden = !s;
-  if (tabBtn(view.tab || 'now').hidden) showTab('now');
-}
-function applyLayout(l) {
-  const nav = $('tabs');
-  const tabOrder = Array.isArray(l.tabs) ? l.tabs : [];
-  for (const t of tabOrder) { const b = tabBtn(t); if (b) nav.append(b); }
-  for (const t of DEFAULT_LAYOUT.tabs) if (!tabOrder.includes(t)) nav.append(tabBtn(t));   // new in a later version: at the end
-  for (const p of document.querySelectorAll('.pane')) {
-    const order = Array.isArray(l.cards[p.dataset.tab]) ? l.cards[p.dataset.tab] : [];
-    const card = (id) => p.querySelector(`:scope > .card[data-card="${id}"]`);
-    for (const id of order) { const c = card(id); if (c) p.append(c); }
-    for (const id of DEFAULT_LAYOUT.cards[p.dataset.tab] || []) if (!order.includes(id)) p.append(card(id));
-  }
-}
-function saveLayout() {
-  layout.tabs = [...$('tabs').children].map((b) => b.dataset.tab);
-  for (const p of document.querySelectorAll('.pane')) layout.cards[p.dataset.tab] = [...p.querySelectorAll(':scope > .card')].map((c) => c.dataset.card);
-  store.set('earlog-layout', layout);
-}
+// ── MORE: settings and information behind ⋯, one section open at a time ──
 let hintT = null;
 function hint(text, ms = 3500) {
   const h = $('hint');
@@ -2461,118 +1843,52 @@ function hint(text, ms = 3500) {
   clearTimeout(hintT);
   hintT = setTimeout(() => { h.hidden = true; }, ms);
 }
-
-// Long press to lift, drag along one axis, let go to drop. box = the container of the items;
-// itemOf(target) = the item a press on target would move, or null.
-let sorting = null;   // the drag going on, if any
-function sortable(box, itemOf, axis, done, hooks = {}) {
-  let timer = null, press = null, justDropped = false;
-  const pos = (e) => (axis === 'x' ? e.clientX : e.clientY);
-  const cancel = () => { clearTimeout(timer); timer = null; press = null; };
-  const place = (e) => {   // the item follows the finger; neighbours it passes swap places with it
-    const st = sorting;
-    for (let k = 0; k < 20; k++) {
-      const r = st.item.getBoundingClientRect();
-      const base = (axis === 'x' ? r.left : r.top) - st.t;   // where it sits without the shift
-      st.t = pos(e) - st.grab - base;
-      st.item.style.transform = axis === 'x' ? `translateX(${st.t}px)` : `translateY(${st.t}px)`;
-      const list = [...box.children].filter((c) => itemOf(c) === c && !c.hidden);
-      const i = list.indexOf(st.item), v = st.item.getBoundingClientRect();
-      const next = list[i + 1], prev = list[i - 1];
-      const mid = (n) => { const q = n.getBoundingClientRect(); return axis === 'x' ? q.left + q.width / 2 : q.top + q.height / 2; };
-      if (next && (axis === 'x' ? v.right : v.bottom) > mid(next)) box.insertBefore(next, st.item);
-      else if (prev && (axis === 'x' ? v.left : v.top) < mid(prev)) box.insertBefore(st.item, prev);
-      else break;
-    }
-  };
-  box.addEventListener('pointerdown', (e) => {
-    justDropped = false;   // a new touch: its tap counts again
-    if (e.button > 0 || sorting) return;
-    const item = itemOf(e.target);
-    if (!item) return;
-    press = { item, x: e.clientX, y: e.clientY, id: e.pointerId };
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      timer = null;
-      if (!press) return;
-      if (hooks.lift) hooks.lift(press.item, press);
-      const r = press.item.getBoundingClientRect();
-      sorting = { item: press.item, t: 0, grab: (axis === 'x' ? press.x - r.left : press.y - r.top) };
-      press.item.classList.add('lift');
-      box.classList.add('sorting');
-      try { box.setPointerCapture(press.id); } catch (err) { /* not needed for mouse */ }
-      if (navigator.vibrate) navigator.vibrate(12);
-      hint('Drag to move · let go to drop', 2500);
-    }, 450);
-  });
-  box.addEventListener('pointermove', (e) => {
-    if (sorting && box.contains(sorting.item)) {
-      e.preventDefault();
-      place(e);
-      if (axis === 'y') {   // near the edge of the screen: scroll along
-        if (e.clientY < 70) scrollBy(0, -12);
-        else if (e.clientY > innerHeight - 120) scrollBy(0, 12);
-      }
-    } else if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) cancel();   // a scroll or a swipe
-  });
-  const end = () => {
-    cancel();
-    if (!sorting || !box.contains(sorting.item)) return;
-    const item = sorting.item;
-    item.style.transform = '';
-    item.classList.remove('lift');
-    box.classList.remove('sorting');
-    sorting = null;
-    if (hooks.drop) hooks.drop(item);
-    justDropped = true;   // swallow the click that ends this drag, nothing later
-    setTimeout(() => { justDropped = false; }, 600);
-    done();
-  };
-  box.addEventListener('pointerup', end);
-  box.addEventListener('pointercancel', end);
-  box.addEventListener('lostpointercapture', end);
-  box.addEventListener('click', (e) => { if (justDropped) { e.stopPropagation(); e.preventDefault(); } }, true);
-  box.addEventListener('contextmenu', (e) => { if (itemOf(e.target)) e.preventDefault(); });   // long press = ours, no menu
+function showMore(on) {
+  $('more').hidden = !on;
+  $('main').hidden = on;
+  $('moreBtn').textContent = on ? '✕' : '⋯';
+  $('moreBtn').setAttribute('aria-expanded', on);
+  hideTip();
+  scrollTo(0, 0);
+  render();
 }
-// while dragging, the page must not scroll under the finger (iOS starts no scroll if this is cancelled)
-document.addEventListener('touchmove', (e) => { if (sorting) e.preventDefault(); }, { passive: false });
-
-applyLayout(layout);
-sortable($('tabs'), (t) => (t && t.closest ? t.closest('#tabs > button') : null), 'x', saveLayout);
-for (const p of document.querySelectorAll('.pane')) {
-  sortable(p, (t) => {
-    if (!t || !t.closest) return null;
-    if (t.classList && t.classList.contains('card')) return t.parentElement === p ? t : null;   // a card itself (listing)
-    const h = t.closest('h2.ch');   // a press starts only on the title
-    const c = h && h.parentElement;
-    return c && c.classList.contains('card') && c.parentElement === p ? c : null;
-  }, 'y', saveLayout, {
-    // while moving, every section of the tab folds to its title: short distances, the whole order in view
-    lift(item, press) {
-      p.classList.add('compact');
-      const r = item.getBoundingClientRect();
-      scrollBy(0, r.top + 14 - press.y);   // its title stays under the finger
-    },
-    drop(item) {
-      p.classList.remove('compact');
-      const f = $('filterBox').hidden ? 0 : $('filterBox').getBoundingClientRect().height;
-      scrollTo(0, Math.max(0, item.getBoundingClientRect().top + scrollY - f - 4));
-    },
+function openMore(section) {
+  for (const d of document.querySelectorAll('#more details')) d.open = d.dataset.s === section;
+  showMore(true);
+}
+$('moreBtn').onclick = () => showMore($('more').hidden);
+$('strip').onclick = () => openMore('earring');
+for (const d of document.querySelectorAll('#more details')) {
+  d.addEventListener('toggle', () => {
+    if (!d.open) return;
+    for (const o of document.querySelectorAll('#more details')) if (o !== d) o.open = false;
+    render();   // the battery chart takes its width now
   });
 }
-$('tabs').addEventListener('click', (e) => {
-  const b = e.target.closest('#tabs > button');
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !$('more').hidden && $('terms').hidden) showMore(false); });
+
+// home: a tap on a gesture opens when it was pressed; a second tap closes it
+$('home').addEventListener('click', (ev) => {
+  const more = ev.target.closest('button[data-more]');
+  if (more) { openRows += HOME_ROWS; render(); return; }
+  const b = ev.target.closest('.g-row');
   if (!b) return;
-  showTab(b.dataset.tab);
+  openCode = openCode === b.dataset.code ? null : b.dataset.code;
+  openRows = HOME_ROWS;
   render();
 });
-$('layoutReset').onclick = () => {
-  store.del('earlog-layout');
-  layout.tabs = null;
-  layout.cards = {};
-  applyLayout(DEFAULT_LAYOUT);
-  hint('Tabs and sections are back in their first order');
-};
+$('home').addEventListener('input', (ev) => {   // naming a gesture: kept with the log, encrypted
+  const inp = ev.target.closest('.g-in');
+  if (!inp) return;
+  meanings[inp.dataset.sym] = inp.value.trim() ? inp.value : '';
+  if (!meanings[inp.dataset.sym]) delete meanings[inp.dataset.sym];
+  saveSoon('meanings');
+  const code = CODE_OF_SYM[inp.dataset.sym];
+  const nameEl = document.querySelector(`.g-row[data-code="${code}"] .g-name`);
+  if (nameEl && nameEl.firstChild && nameEl.firstChild.nodeType === 3) nameEl.firstChild.nodeValue = gName(BY_CODE[code]);   // keeps the line below
+});
+$('home').addEventListener('focusout', (ev) => { if (ev.target.closest('.g-in')) setTimeout(render, 0); });
+$('home').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.closest('.g-in')) ev.target.blur(); });
 
 // ── wiring the page ──────────────────────────────────────────────
 if (!navigator.bluetooth) { $('nobt').style.display = 'block'; $('connect').disabled = true; }
@@ -2585,115 +1901,9 @@ for (const id of ['gap', 'long']) {
     try { await send(`G${l},${g}`); } catch (e) { log('error: ' + e.message); }
   };
 }
-$('range').onclick = (ev) => {
-  const b = ev.target.closest('button');
-  if (!b) return;
-  view.range = b.dataset.r;
-  if (view.range === 'day') view.month = null;   // calendar opens on the last day you looked at
-  showRows = 300;
-  store.set('earlog-view', view);
-  render();
-};
-$('cal').onclick = (ev) => {
-  const b = ev.target.closest('button');
-  if (!b || b.disabled) return;
-  if (b.dataset.k) return openDay(b.dataset.k);
-  if (b.dataset.s) return openDay(kAdd(view.day, +b.dataset.s));
-  if (b.dataset.m) {
-    view.month = monthAdd(view.month || view.day.slice(0, 7), +b.dataset.m);
-    store.set('earlog-view', view);
-    render();
-  }
-};
-$('events').addEventListener('click', (ev) => {   // a day heading in EVENTS opens that day in the calendar
-  const d = ev.target.closest('.day[data-k]');
-  if (!d) return;
-  openDay(d.dataset.k);
-  const f = document.querySelector('.filters');
-  scrollTo({ top: Math.max(0, $('cal').getBoundingClientRect().top + scrollY - f.offsetHeight) });
-});
-$('chips').onclick = (ev) => {
-  const b = ev.target.closest('button');
-  if (!b) return;
-  const c = b.dataset.code;
-  view.off = view.off.includes(c) ? view.off.filter((x) => x !== c) : view.off.concat(c);
-  store.set('earlog-view', view);
-  render();
-};
 $('connect').onclick = connect;
 $('export').onclick = exportEvents;
 $('raw').onclick = exportRaw;
-$('senseCsv').onclick = () => exportSensors().catch((e) => log('export failed: ' + e.message));
-$('warnDb').value = noise.warnDb;
-$('idleMin').value = wearCfg.idle;
-$('idleMin').onchange = () => {
-  const v = Math.round(+$('idleMin').value);
-  if (!(v >= 3 && v <= 120)) { log('still minutes out of range: 3–120'); $('idleMin').value = wearCfg.idle; return; }
-  wearCfg.idle = v;
-  store.set('earlog-wear', wearCfg);
-  render();
-};
-$('warnDb').onchange = async () => {
-  const w = Math.round(+$('warnDb').value);
-  if (!(w >= 60 && w <= 120)) { log('warning level out of range: 60–120 dB'); return; }
-  try { await send(`N${noise.cal10},${w}`); } catch (e) { log('error: ' + e.message); }
-};
-// MEASURE SILENCE (fw ≥ 2.1): 16 live readings (4 s) with nothing to hear. Their power mean is the
-// microphone line's own electrical noise; the earring keeps it and takes it off every reading (the page
-// does the same for readings already stored). Sound during the 4 s shows as spread → not kept.
-function renderFloorNote() {
-  const f = noise.floor;
-  $('floorNote').textContent = f
-    ? `Floor: level ${f} — the earring's own noise would read ≈ ${fmtDb(f - 120 + noise.cal10 / 10)}; it is taken off every reading, ` +
-      'anything at or under it shows as quiet. Measure again any time, in a quiet room.'
-    : 'In a quiet room, 4 s: the earring learns its own electrical noise and takes it off every reading (old ones too). ' +
-      'Do this first, then MEASURE + SET.';
-}
-function silenceDone() {
-  const got = silence.got.filter((v) => v > 0);
-  clearTimeout(silence.timer);
-  silence = null;
-  $('silenceBtn').textContent = 'MEASURE SILENCE';
-  render();
-  if (got.length < SILENCE_N / 2) { log('silence: too few readings from the microphone — try again'); return; }
-  const srt = got.slice().sort((a, b) => a - b), med = srt[srt.length >> 1], hi = srt[srt.length - 1];
-  const fl = Math.round(10 * Math.log10(got.reduce((a, v) => a + Math.pow(10, v / 10), 0) / got.length));
-  if (hi - med > 8) { log(`silence: not quiet — readings ${srt[0]}–${hi}, something made a sound. Nothing changed; try again.`); return; }
-  if (fl < 1 || fl > 119) { log(`silence: level ${fl} out of range — nothing changed`); return; }
-  log(`silence: floor level ${fl} (readings ${srt[0]}–${hi}) — the earring's own noise ≈ ${fmtDb(fl - 120 + noise.cal10 / 10)} with the current offset`);
-  send(`N${noise.cal10},${noise.warnDb},${fl}`).catch((e) => log('error: ' + e.message));
-}
-$('silenceBtn').onclick = async () => {
-  if (silence || !rxChar) return;
-  silence = { got: [], skip: 2, timer: setTimeout(() => { if (silence) silenceDone(); }, 10000) };
-  $('silenceBtn').textContent = 'QUIET … 4 s';
-  $('silenceBtn').disabled = true;
-  log('measuring silence — keep the room quiet for 4 s');
-  try { await send('L1'); } catch (e) { clearTimeout(silence.timer); silence = null; $('silenceBtn').textContent = 'MEASURE SILENCE'; render(); log('error: ' + e.message); }
-};
-// MIC CHECK (fw ≥ 2.1): MIC,<bias mV>,<raw min>,<raw max>,<level single>,<level averaged>,<rms×10 single>,<rms×10 averaged>,<floor>
-function micResult(f) {
-  if (f[1] === 'none') { $('micNote').textContent = 'this earring has no microphone'; return; }
-  const bias = +f[1], lo = +f[2], hi = +f[3], l1 = +f[4], l8 = +f[5], r1 = +f[6] / 10, r8 = +f[7] / 10, fl = +f[8];
-  const why = [];
-  if (bias < 150) why.push('bias ≈ 0 V: the microphone is not powered or not connected (PC8 enable, PC9 data)');
-  else if (bias < 400 || bias > 900) why.push(`bias ${bias} mV is far from the ≈ 600 mV the microphone should sit at`);
-  if (lo <= 0 || hi >= 4095) why.push('the raw signal hits the end of the range — clipping, readings are not usable');
-  if (l1 && l8 && l1 - l8 >= 5) why.push(`averaging takes ${l1 - l8} dB off: most of what it hears is electrical noise, not sound — MEASURE SILENCE takes it off`);
-  else if (l1 && l8) why.push('averaging changes little: what it hears now is sound (or noise in the audio band)');
-  const line = f.join(',');
-  $('micNote').textContent = `bias ${bias} mV · raw ${lo}–${hi} · level ${l1} single / ${l8} averaged (≈ ${fmtDb(dbOf(l8))}) · ` +
-    `rms ${r1} / ${r8} counts · floor ${fl || 'not measured'} — ${why.join('; ')}.`;
-  log('mic check: ' + line);
-}
-$('micBtn').onclick = () => { $('micNote').textContent = 'checking …'; send('M').catch((e) => log('error: ' + e.message)); };
-$('calBtn').onclick = async () => {
-  const ref = +$('calRef').value;
-  if (!(ref >= 40 && ref <= 130)) { log('type what the dB meter shows (40–130), then MEASURE + SET'); return; }
-  calPending = ref;
-  log('measuring on the earring …');
-  try { await send('S'); } catch (e) { calPending = null; log('error: ' + e.message); }
-};
 $('backup').onclick = () => exportBackup().catch((e) => log('backup failed: ' + e.message));
 $('restore').onclick = () => $('restoreFile').click();
 $('restoreFile').onchange = (ev) => {
@@ -2712,12 +1922,9 @@ twoTap($('forgetLock'), () => 'TAP AGAIN — DELETE THE LOG ON THIS PHONE', forg
 addEventListener('pagehide', () => { flush(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
 $('all').onclick = () => { send('F').catch((e) => log('error: ' + e.message)); fetchEnv(0).catch((e) => log('error: ' + e.message)); };
-$('end').onclick = () => send('Z');
 let resizeT = null;
 addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(render, 150); });
 setInterval(() => { if (document.visibilityState === 'visible' && !(document.activeElement && document.activeElement.tagName === 'INPUT')) render(); }, 30000);
-tabsVisible();
-showTab(view.tab);
 render();
 boot();
 </script>
