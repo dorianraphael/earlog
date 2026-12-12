@@ -6,14 +6,14 @@
 <!-- Privacy guarantee anyone can check: connect-src 'none' blocks every network request this page could make,
      so press data cannot leave it except as files the wearer saves. The script hash is updated by
      tools/csp_hash.py after every edit of the script (otherwise the browser refuses to run it). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MaMOXHInUBrao3ZlAzr1w5Co92IhRQfVwshZFKKCqY0='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2zdTI/+MZh2Q2t3uGtrbnflP+2G/yUiEgc269sGwHJo='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0a0a0a">
 <title>EARLOG</title>
 <style>
   :root {
     --bg:#0a0a0a; --fg:#d6d6d6; --dim:#6a6a6a; --line:#1f1f1f; --hot:#ff3b1f;
-    --grid:#1f1f1f; --axis:#383835; --track:#161616; --bar:#a8a8a8; --amber:#ffb000;
+    --grid:#1f1f1f; --axis:#383835; --track:#161616; --bar:#a8a8a8; --amber:#ffb000; --green:#52d273;
     /* No colour coding: gestures are told apart by their symbol and the name you gave them, nothing else. */
   }
   * { box-sizing:border-box; }
@@ -40,6 +40,7 @@
   @keyframes chg { 50% { opacity:.2; } }
   .chg { color:var(--amber) !important; animation:chg 1.2s ease-in-out infinite; }
   .usb { color:var(--amber) !important; }
+  .full { color:var(--green) !important; }
   @media (prefers-reduced-motion: reduce) { .chg { animation:none; } }
 
   /* status strip on top of home: tap = EARRING */
@@ -84,10 +85,30 @@
   .t-row .m { color:var(--dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .t-row.new, .t-time.new { color:var(--hot); }
   .t-wrap { display:flex; flex-wrap:wrap; gap:5px 16px; padding:7px 16px 6px; border-top:1px solid var(--line); font-variant-numeric:tabular-nums; }
-  .g-row.tot .g-name small { white-space:normal; }
+  .g-row .g-name small { white-space:normal; }
   .first { padding:22px 16px; color:var(--dim); font-size:12px; line-height:1.6; }
   .empty { padding:10px 16px; color:var(--dim); font-size:12px; }
   .more { margin:12px 16px 4px; }
+
+  /* period: 7 days by default, or any from–to */
+  .period { display:flex; gap:6px; padding:10px 16px; border-bottom:1px solid var(--line); }
+  .period button { flex:1; padding:8px 2px; font-size:11px; letter-spacing:.06em; border-color:#2c2c2c; color:var(--dim); }
+  .period button[aria-pressed="true"] { border-color:var(--fg); color:var(--fg); background:#151515; }
+  .custom { display:flex; gap:10px; padding:2px 16px 12px; border-bottom:1px solid var(--line); }
+  .custom label { flex:1; display:flex; flex-direction:column; gap:4px; color:var(--dim); font-size:10px; letter-spacing:.12em; min-width:0; }
+  input[type=date] { color-scheme:dark; min-height:38px; width:100%; }
+  .mix { padding:2px 16px 4px; }
+  .mix div { display:grid; grid-template-columns:44px 1fr auto 52px; gap:8px; padding:5px 0; border-top:1px solid var(--line); align-items:center; font-size:12px; }
+  .mix .sym { letter-spacing:.15em; }
+  .mix .m { color:var(--dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .mix .pc { color:var(--dim); text-align:right; }
+  .reset .rbar { padding:0; margin-top:-4px; }
+  #more .reset > .rnote { flex:none; }
+  .tm-inline ol { margin:8px 0; padding-left:20px; }
+  .tm-inline li { margin-bottom:9px; }
+  .tm-inline li b { color:var(--fg); font-weight:600; letter-spacing:.06em; }
+  .tm-inline li.serious, .tm-inline li.serious b { color:var(--hot); }
+  .tm-inline p { margin:6px 0; }
 
   /* ── MORE: settings and information, each section opens on a tap ── */
   #more details { border-bottom:1px solid var(--line); }
@@ -176,6 +197,16 @@
 <!-- ── HOME: the total, then each gesture. A tap opens when it was pressed. ── -->
 <main id="main">
   <button id="strip" aria-label="earring status — opens EARRING"></button>
+  <div class="period" id="period" role="group" aria-label="period">
+    <button data-p="7" aria-pressed="true">7 DAYS</button>
+    <button data-p="30" aria-pressed="false">30 DAYS</button>
+    <button data-p="all" aria-pressed="false">ALL</button>
+    <button data-p="custom" aria-pressed="false">FROM–TO</button>
+  </div>
+  <div class="custom" id="custom" hidden>
+    <label>FROM<input type="date" id="pFrom"></label>
+    <label>TO<input type="date" id="pTo"></label>
+  </div>
   <div id="home"></div>
 </main>
 
@@ -213,14 +244,6 @@
       </div>
     </div>
   </details>
-  <details data-s="timing">
-    <summary>TIMING<small>stored on the earring</small></summary>
-    <div class="settings">
-      <label>held this long = long press (ms, 200–4000)<input id="long" type="number" min="200" max="4000" step="10" disabled></label>
-      <label>max pause inside a gesture (ms, 150–1500)<input id="gap" type="number" min="150" max="1500" step="10" disabled></label>
-    </div>
-    <div class="reset"><span class="rnote">Change while connected.</span></div>
-  </details>
   <details data-s="storage" id="dataBox">
     <summary>PRIVATE STORAGE</summary>
     <div class="reset">
@@ -237,19 +260,25 @@
         <button id="lockBtn" disabled>LOCK</button>
         <span class="rnote">Closes the log on this phone until the passphrase is typed again.</span>
       </div>
-      <div class="rrow">
-        <button id="termsBtn">TERMS</button>
-        <span class="rnote">The terms you accepted. Short, satirical, serious only where it has to be.</span>
-      </div>
     </div>
+  </details>
+  <details data-s="terms">
+    <summary>TERMS<small id="sumTerms"></small></summary>
+    <div class="reset"><div class="priv tm-inline" id="termsInline"></div></div>
   </details>
   <details data-s="reset">
     <summary>RESET<small>each button needs a second tap</small></summary>
     <div class="reset">
+      <span class="rnote">Remove the gestures of the last…</span>
+      <div class="bar rbar">
+        <button id="rm600">10 MIN</button><button id="rm3600">HOUR</button><button id="rm86400">24 H</button><button id="rm604800">7 DAYS</button>
+      </div>
+      <span class="rnote">From this phone. They stay removed here, also after FETCH ALL AGAIN and in backups.
+        The earring keeps its copy until RESET EVERYTHING.</span>
       <div class="rrow">
         <button id="clearPhone">CLEAR PHONE DATA</button>
-        <span class="rnote">Deletes the events and battery history stored in this browser. The earring keeps its own copy:
-          FETCH ALL AGAIN brings back whatever is still on it.</span>
+        <span class="rnote">Deletes the events and battery history stored in this browser, and the list of removed gestures.
+          The earring keeps its own copy: FETCH ALL AGAIN brings back whatever is still on it.</span>
       </div>
       <div class="rrow">
         <button id="resetAll" disabled>RESET EVERYTHING</button>
@@ -299,6 +328,7 @@
   <div class="tm-in">
     <div class="tm-h" id="termsTitle">TERMS OF SURRENDER</div>
     <div class="tm-s">EARLOG · AUSGANG · version 1 · 03.12.2026</div>
+    <div id="termsBody">
     <p>You press. It remembers. That is the whole agreement.</p>
     <ol>
       <li><b>WE HARVEST NOTHING.</b> Nothing you press is sent to us or to anyone. No account, no cloud, no analytics,
@@ -324,6 +354,8 @@
         your rights as a consumer — it is not shifted. This clause was written without irony.</li>
     </ol>
     <p>Pressing on means you accept.</p>
+    </div>
+    <button class="hot" id="termsAccept" type="button" hidden>I ACCEPT</button>
     <button class="hot" id="termsClose" type="button">CLOSE</button>
   </div>
 </div>
@@ -347,7 +379,9 @@ const SERIES = [
 const BY_CODE = Object.fromEntries(SERIES.map((s) => [s.code, s]));
 const CODE_OF_SYM = Object.fromEntries(SERIES.filter((s) => s.code !== 'O').map((s) => [s.sym, s.code]));
 const SEQ = ['#262626', '#3a3a3a', '#545454', '#727272', '#9a9a9a', '#cfcfcf'];   // grey ramp, dark → light = few → many
-const gName = (s) => meanings[s.sym] || s.name;   // the wearer's meaning if given, else the gesture's name
+// Default meanings, AUSGANG studio's. Every wearer can rename them in the app (tap a gesture); an empty field means the default.
+const DEFAULT_NAMES = { C: 'Test pls ignore', CC: 'Beauty noticed', L: 'Happy and content', CL: 'Fuck this shit', LC: 'Said yes, meant no' };
+const gName = (s) => meanings[s.sym] || DEFAULT_NAMES[s.code] || s.name;
 
 // ── preferences (nothing personal: timing, view, which log is open) ──
 const store = {
@@ -361,6 +395,9 @@ let logId = store.get('earlog-last-logid', null);
 // Personal data. Filled from the encrypted vault after UNLOCK, emptied again by LOCK.
 let meanings = {};
 let presses = emptyMap();
+// Presses removed on this phone (RESET → the last 10 min / hour / 24 h / 7 days), per earring log: {logId: [seq…]}.
+// Kept encrypted, so FETCH ALL AGAIN and restoring a backup leave them out. The earring keeps its copy.
+let hidden = {}, hidSet = new Set();
 let conns = [];   // {t, name, mv, count, saved, ignored, power, fw}
 // Sensor records (fw ≥ 1.7, XIAO MG24 Sense), every earring and log together, keyed "<env id>:<seq>".
 //   Q  quarter hour: {k, id, seq, t, q, slot, temp °C, warn, l: [15 loudness bytes]}
@@ -445,7 +482,7 @@ function emptyMap() { const m = new Map(); m.ready = Promise.resolve(); return m
 function openLog(id) {
   const m = new Map();
   m.ready = id && KEY
-    ? vault.get('presses-' + id, []).then((rows) => { for (const p of rows) if (!m.has(p.seq)) m.set(p.seq, p); })
+    ? vault.get('presses-' + id, []).then((rows) => { const hs = new Set(hidden[id] || []); for (const p of rows) if (!m.has(p.seq) && !hs.has(p.seq)) m.set(p.seq, p); })
       .catch((e) => { m.broken = true; log('could not read the stored log: ' + e.message); })
     : Promise.resolve();
   m.ready.then(() => scheduleRender());
@@ -455,7 +492,7 @@ function openLog(id) {
 // Writes run one after another; a burst of presses becomes one write per record.
 let writeChain = Promise.resolve(), flushT = null;
 const dirty = new Set();
-function saveSoon(what) {   // 'presses' | 'connections' | 'meanings' | 'env'
+function saveSoon(what) {   // 'presses' | 'connections' | 'meanings' | 'hidden' | 'env'
   if (!KEY) return;
   dirty.add(what);
   clearTimeout(flushT);
@@ -473,6 +510,7 @@ function flush() {
     if (todo.has('presses') && id) { await map.ready; if (!map.broken) await vault.set('presses-' + id, [...map.values()]); }
     if (todo.has('connections')) await vault.set('connections', conns);
     if (todo.has('meanings')) await vault.set('meanings', meanings);
+    if (todo.has('hidden')) await vault.set('hidden', hidden);
     for (const [m, rows] of months) await vault.set('env-' + m, rows);
   }).catch((e) => log('could not save on this phone: ' + e.message));
   return writeChain;
@@ -482,11 +520,26 @@ function flush() {
 async function mergeIn(b) {   // returns presses added; sensor records added in mergeIn.env
   let added = 0;
   mergeIn.env = 0;
+  if (b.hidden && typeof b.hidden === 'object') {   // removed in the backup: removed here too
+    const have = await vault.get('hidden', {});
+    for (const [id, seqs] of Object.entries(b.hidden)) {
+      if (!Array.isArray(seqs)) continue;
+      const hs = new Set(have[id] || []);
+      for (const q of seqs) if (Number.isFinite(q)) hs.add(q);
+      have[id] = [...hs];
+      const cur = await vault.get('presses-' + id, []);
+      const kept = cur.filter((p) => !hs.has(p.seq));
+      if (kept.length !== cur.length) await vault.set('presses-' + id, kept);
+    }
+    await vault.set('hidden', have);
+  }
+  const hiddenNow = await vault.get('hidden', {});
   for (const [id, rows] of Object.entries(b.logs || {})) {
     if (!Array.isArray(rows)) continue;
+    const hs = new Set(hiddenNow[id] || []);
     const cur = new Map((await vault.get('presses-' + id, [])).map((p) => [p.seq, p]));
     const before = cur.size;
-    for (const p of rows) if (p && Number.isFinite(p.seq) && !cur.has(p.seq)) cur.set(p.seq, p);
+    for (const p of rows) if (p && Number.isFinite(p.seq) && !cur.has(p.seq) && !hs.has(p.seq)) cur.set(p.seq, p);
     added += cur.size - before;
     if (cur.size !== before) await vault.set('presses-' + id, [...cur.values()]);
   }
@@ -524,6 +577,8 @@ async function mergeIn(b) {   // returns presses added; sensor records added in 
 }
 async function reloadFromVault() {
   meanings = await vault.get('meanings', {});
+  hidden = await vault.get('hidden', {});
+  hidSet = new Set(hidden[logId] || []);
   conns = await vault.get('connections', []);
   presses = openLog(logId);
   env = new Map();
@@ -643,8 +698,25 @@ async function migratePlain() {
 // ── terms: accepted once per version, readable any time under DATA ──
 const TERMS_V = 1;
 const termsAccepted = () => (store.get('earlog-terms', null) || {}).v === TERMS_V;
-function showTerms() { $('terms').hidden = false; $('terms').scrollTop = 0; $('termsClose').focus({ preventScroll: true }); }
-function hideTerms() { $('terms').hidden = true; }
+let termsMode = 'read';   // 'accept': first visit (or new terms) — nothing opens before I ACCEPT
+function showTerms(accept) {
+  termsMode = accept === true ? 'accept' : 'read';
+  $('termsAccept').hidden = termsMode !== 'accept';
+  $('termsClose').hidden = termsMode === 'accept';
+  $('terms').hidden = false;
+  $('terms').scrollTop = 0;
+  (termsMode === 'accept' ? $('termsAccept') : $('termsClose')).focus({ preventScroll: true });
+}
+function hideTerms() { if (termsMode === 'accept' && !termsAccepted()) return; $('terms').hidden = true; }
+function acceptTerms() {
+  store.set('earlog-terms', { v: TERMS_V, at: new Date().toISOString() });
+  termsMode = 'read';
+  $('terms').hidden = true;
+  $('termsRow').hidden = true;
+  $('termsOk').checked = true;
+  if (!$('lock').hidden) setTimeout(() => $('pw1').focus(), 60);
+  render();
+}
 
 // ── lock screen ──────────────────────────────────────────────────
 let lockMode = null;   // 'setup' | 'unlock' | 'error'
@@ -669,7 +741,8 @@ function showLock(mode, msg) {
   $('pw1').value = $('pw2').value = '';
   $('lock').hidden = false;
   $('lockBtn').disabled = true;
-  if (!err) setTimeout(() => $('pw1').focus(), 60);
+  if (!err && !termsAccepted()) showTerms(true);   // the terms come first
+  else if (!err) setTimeout(() => $('pw1').focus(), 60);
 }
 async function submitLock(ev) {
   if (ev) ev.preventDefault();
@@ -747,6 +820,8 @@ async function forgetEverything() {
   presses = emptyMap();
   conns = [];
   meanings = {};
+  hidden = {};
+  hidSet = new Set();
   env = new Map();
   envMonths = new Map();
   envDirty.clear();
@@ -822,7 +897,7 @@ function local(t) { if (!t) return ''; const p = P(t); return `${p.date} ${p.tim
 // a LiPo voltage curve otherwise.
 function batteryText(d) {
   if (!d || !d.mv) return '–';
-  if (d.pct != null) return d.pct < 0 ? (d.power === 'coin' ? 'USB' : 'CHARGING') : d.pct + ' %' + (d.pct <= 15 ? ' LOW' : '');
+  if (d.pct != null) return d.pct < 0 ? (d.power === 'coin' ? 'USB' : d.pct === -2 ? 'CHARGED' : 'CHARGING') : d.pct + ' %' + (d.pct <= 15 ? ' LOW' : '');
   const mv = d.mv, power = d.power;
   if (power === 'coin') return (mv / 1000).toFixed(2) + ' V' + (mv < 2600 ? ' LOW' : '');
   const curve = [[4200, 100], [4100, 90], [4000, 80], [3900, 65], [3800, 50], [3700, 35], [3600, 20], [3500, 10], [3400, 5], [3300, 0]];
@@ -837,7 +912,7 @@ function batteryText(d) {
 function batterySub(d) {
   if (!d || !d.mv) return '';
   if (d.pct == null) return `${d.mv} mV`;
-  if (d.pct < 0) return 'no cell reading (USB)';
+  if (d.pct < 0) return d.power === 'coin' ? 'no cell reading (USB)' : `${d.pct === -2 ? 'full' : 'charging'} · ${((d.rest || d.mv) / 1000).toFixed(2)} V`;
   const v = (d.mv / 1000).toFixed(2) + ' V';
   return d.hrs != null && d.hrs >= 0 ? `${v} · ≈ ${span(d.hrs * 3600)} left` : v;
 }
@@ -994,7 +1069,7 @@ const batteryNow = () => info || (conns.length ? conns[conns.length - 1] : null)
 function batteryCls(d) {
   if (!d || d.pct == null || d.pct >= 0) return '';
   if (d.power === 'coin') return 'usb';
-  return rxChar && info ? 'chg' : '';
+  return rxChar && info ? (d.pct === -2 ? 'full' : 'chg') : '';   // charging: amber, flashing · charged: green
 }
 const agoShort = (t) => ago(t).replace(' ago', '');
 function renderStrip() {
@@ -1011,6 +1086,7 @@ function renderStrip() {
 function render() {
   const all = buildEvents();
   renderStrip();
+  renderPeriod();
   renderHome(all);
   renderDevice(all);
   if (!$('more').hidden) renderBattery();   // a chart needs its width: drawn when MORE is open
@@ -1027,9 +1103,60 @@ function render() {
   $('sumEarring').className = batteryCls(d);
   const lb = store.get('earlog-last-backup', null);
   $('sumSave').textContent = !KEY ? 'backup and export' : lb ? `last backup ${ago(lb)}` : 'no backup yet';
+  const ta = store.get('earlog-terms', null);
+  $('sumTerms').textContent = ta && ta.at ? `accepted ${local(Date.parse(ta.at) / 1000).slice(0, 10)}` : '';
+  for (const id of ['rm600', 'rm3600', 'rm86400', 'rm604800']) $(id).disabled = !KEY || !presses.size;
 }
 
-// ── home: the total, then each gesture with its count. A tap opens when it was pressed. ──
+// ── period: the last 7 days by default, 30 days, everything, or any from–to on the calendar ──
+const period = Object.assign({ p: '7', from: null, to: null }, store.get('earlog-period', {}));
+// The period as local calendar days, both ends included. Undated gestures (not yet synced with a clock) count only in ALL.
+function range(all) {
+  const today = P(nowS()).key;
+  let a, b = today;
+  if (period.p === '30') a = kAdd(today, -29);
+  else if (period.p === 'all') a = all.reduce((m, e) => (e.t && P(e.t).key < m ? P(e.t).key : m), today);
+  else if (period.p === 'custom' && period.from && period.to) { a = period.from; b = period.to; if (a > b) [a, b] = [b, a]; }
+  else a = kAdd(today, -6);
+  const days = kNum(b) - kNum(a) + 1;
+  return { a, b, days, all: period.p === 'all', today };
+}
+const inR = (r, e) => (e.t ? (() => { const k = P(e.t).key; return k >= r.a && k <= r.b; })() : r.all);
+const short = (k) => { const [, m, d] = k.split('-'); return `${d}.${m}.`; };
+function rangeLabel(r) {
+  if (period.p === '7') return 'last 7 days';
+  if (period.p === '30') return 'last 30 days';
+  if (period.p === 'all') return 'everything';
+  return r.a === r.b ? kDate(r.a) : `${short(r.a)} – ${kDate(r.b)}`;
+}
+function renderPeriod() {
+  for (const b of $('period').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.p === period.p));
+  const custom = period.p === 'custom';
+  $('custom').hidden = !custom;
+  if (custom) {
+    const max = P(nowS()).key;
+    for (const id of ['pFrom', 'pTo']) $(id).max = max;
+    if (document.activeElement !== $('pFrom')) $('pFrom').value = period.from || '';
+    if (document.activeElement !== $('pTo')) $('pTo').value = period.to || '';
+  }
+}
+// durations, for gaps and pauses
+function dur(s) {
+  if (s < 60) return `${Math.round(s)} s`;
+  if (s < 3600) return `${Math.round(s / 60)} min`;
+  if (s < 86400) { const h = s / 3600; return `${h < 10 ? h.toFixed(1) : Math.round(h)} h`; }
+  const d = s / 86400;
+  return `${d < 10 ? d.toFixed(1) : Math.round(d)} d`;
+}
+const fmtAvg = (v) => (v < 10 ? v.toFixed(1) : String(Math.round(v)));
+function change(cur, prev) {
+  if (!prev && !cur) return '±0';
+  if (!prev) return 'new';
+  const p = Math.round(((cur - prev) / prev) * 100);
+  return (p > 0 ? '+' : p < 0 ? '−' : '±') + Math.abs(p) + ' %';
+}
+
+// ── home: the total, then each gesture with its count in the period. A tap opens statistics and times. ──
 const HOME_ROWS = 100;          // times shown at first in an open gesture; SHOW MORE adds as many again
 const NEW_MS = 60000;           // a gesture that arrived live less than this ago shows in red
 let openCode = null, openRows = HOME_ROWS;
@@ -1037,35 +1164,36 @@ const isNew = (e) => e.live && Date.now() - (e.rx || 0) < NEW_MS;
 function renderHome(all) {
   const a = document.activeElement;
   if (a && a.classList && a.classList.contains('g-in')) return;   // naming a gesture: leave the field alone
+  const r = range(all);
   const by = Object.fromEntries(SERIES.map((s) => [s.code, []]));
   for (const e of all) by[e.code].push(e);
+  const inP = all.filter((e) => inR(r, e));
   const series = SERIES.filter((s) => s.code !== 'O' || by.O.length);
-  const first = all.reduce((m, e) => (e.t && (!m || e.t < m) ? e.t : m), 0);
-  const today = P(nowS()).key, wk = kAdd(today, -6);
   const sub = (list, tot) => {
-    let td = 0, w = 0, lt = 0;
+    let td = 0, lt = 0;
     for (const e of list) {
       if (!e.t) continue;
-      const k = P(e.t).key;
-      if (k === today) td++;
-      if (k >= wk) w++;
+      if (P(e.t).key === r.today) td++;
       if (e.t > lt) lt = e.t;
     }
     if (!list.length) return tot ? 'every gesture' : 'not pressed yet';
-    const last = !lt ? 'no time yet' : P(lt).key === today ? `last ${P(lt).time.slice(0, 5)}` : `last ${ago(lt)}`;
-    return tot ? `today ${td} · 7 days ${w} · ${last}` : `today ${td} · ${last}`;
+    const last = !lt ? 'no time yet' : P(lt).key === r.today ? `last ${P(lt).time.slice(0, 5)}` : `last ${ago(lt)}`;
+    return `today ${td} · all time ${list.length} · ${last}`;
   };
   const row = (code, sym, name, list, tot) => {
     const open = openCode === code;
-    const share = !tot && all.length ? Math.round((list.length / all.length) * 100) : 0;
+    const pl = list.filter((e) => inR(r, e));
+    const share = !tot && inP.length ? Math.round((pl.length / inP.length) * 100) : 0;
     return `<button class="g-row${tot ? ' tot' : ''}" data-code="${code}" aria-expanded="${open}">` +
       `<span class="g-sym">${esc(sym)}</span><span class="g-name">${esc(name)}<small>${esc(sub(list, tot))}</small></span>` +
-      `<b class="g-n${list.some(isNew) ? ' new' : ''}">${list.length}</b>` +
+      `<b class="g-n${pl.some(isNew) ? ' new' : ''}">${pl.length}</b>` +
       (share ? `<i class="g-bar" style="width:${share}%"></i>` : '') + '</button>' +
-      (open ? `<div class="g-det">${whenList(code, list)}</div>` : '');
+      (open ? `<div class="g-det">${detail(code, list, pl, inP, r, by)}</div>` : '');
   };
-  let html = row('ALL', 'TOTAL', first ? `since ${P(first).date}` : 'every gesture', all, true);
+  let html = row('ALL', 'TOTAL', rangeLabel(r), all, true);
   for (const s of series) html += row(s.code, s.sym, gName(s), by[s.code], false);
+  const undated = all.length - all.filter((e) => e.t).length;
+  if (undated && !r.all) html += `<div class="g-line">${undated} without time yet — counted only in ALL until the earring syncs its clock</div>`;
   if (!all.length) {
     html += '<div class="first">' + (KEY
       ? 'Nothing pressed yet. On the earring: click, then hold the button 5 s — the LED blinks blue. Then CONNECT.'
@@ -1074,29 +1202,111 @@ function renderHome(all) {
   $('home').innerHTML = html;
 }
 
-// Inside an open gesture: the numbers, the last 14 days, the hours of the day.
-function statsBlock(list) {
-  const dated = list.filter((e) => e.t);
-  const today = P(nowS()).key, d7 = kAdd(today, -6), d30 = kAdd(today, -29);
-  let td = 0, w = 0, m = 0, firstT = 0;
+// Bars along the period: per day up to 31 days, per week up to 26 weeks, per month beyond.
+function periodBars(r, perDay) {
+  let unit = 'day', keys = [];
+  if (r.days <= 31) for (let i = 0; i < r.days; i++) keys.push(kAdd(r.a, i));
+  else if (r.days <= 182) { unit = 'week'; for (let k = kAdd(r.a, -kWd(r.a)); k <= r.b; k = kAdd(k, 7)) keys.push(k); }
+  else { unit = 'month'; for (let k = r.a.slice(0, 7) + '-01'; k <= r.b; k = (() => { const [y, m] = k.split('-').map(Number); return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`; })()) keys.push(k); }
+  const bucket = (k) => (unit === 'day' ? k : unit === 'week' ? kAdd(k, -kWd(k)) : k.slice(0, 7) + '-01');
+  const vals = new Map(keys.map((k) => [k, 0]));
+  for (const [k, v] of perDay) { const b = bucket(k); if (vals.has(b)) vals.set(b, vals.get(b) + v); }
+  const cur = bucket(r.today);
+  const label = (k, i, n) => {
+    if (unit === 'day') return n <= 14 ? (k === r.today ? 'now' : n <= 10 ? WDN[kWd(k)] : WDN[kWd(k)][0]) : (i % Math.ceil(n / 8) === 0 || i === n - 1 ? k.slice(8) : '');
+    if (unit === 'week') return i % Math.ceil(n / 7) === 0 || i === n - 1 ? short(k) : '';
+    return i % Math.ceil(n / 8) === 0 || i === n - 1 ? k.slice(5, 7) + '/' + k.slice(2, 4) : '';
+  };
+  return { unit, svg: bars(keys, keys.map((k) => vals.get(k)), (k, i) => label(k, i, keys.length), (k) => k === cur, `per ${unit}`) };
+}
+function bars(keys, vals, labelOf, hot, aria) {
+  const n = keys.length;
+  const W = Math.max(260, Math.min(640, document.body.clientWidth - 32)), H = 64, gap = n > 20 ? 2 : 3;
+  const bw = (W - gap * (n - 1)) / n, max = Math.max(1, ...vals), top = vals.indexOf(Math.max(...vals));
+  let svg = `<svg width="${W}" height="${H + 30}" viewBox="0 0 ${W} ${H + 30}" role="img" aria-label="${esc(aria)}">`;
+  svg += `<line x1="0" x2="${W}" y1="${H + 12}" y2="${H + 12}" stroke="var(--axis)"/>`;
+  keys.forEach((k, i) => {
+    const v = vals[i], x = i * (bw + gap), bh = v ? Math.max(3, (v / max) * H) : 0;
+    if (v) {
+      svg += `<rect x="${x.toFixed(1)}" y="${(H + 12 - bh).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="${Math.min(2, bw / 3).toFixed(1)}" fill="${hot(k) ? 'var(--fg)' : 'var(--bar)'}"><title>${esc(String(v))}</title></rect>`;
+      if (n <= 16 || i === top) svg += `<text class="v" x="${(x + bw / 2).toFixed(1)}" y="${(H + 8 - bh).toFixed(1)}" text-anchor="middle">${v}</text>`;
+    }
+    const l = labelOf(k, i);
+    if (l) svg += `<text x="${(x + bw / 2).toFixed(1)}" y="${H + 26}" text-anchor="middle">${esc(l)}</text>`;
+  });
+  return svg + '</svg>';
+}
+// days in a row with at least one press, inside [a, b]
+function streaks(daySet, a, b) {
+  let best = 0, run = 0;
+  for (let k = a; k <= b; k = kAdd(k, 1)) { run = daySet.has(k) ? run + 1 : 0; if (run > best) best = run; }
+  return best;
+}
+
+// Inside an open gesture: the name, the numbers for the period, charts, then when.
+function detail(code, allList, list, inP, r, by) {
+  let h = '';
+  if (code !== 'ALL' && code !== 'O') {
+    const s = BY_CODE[code];
+    h += `<input class="g-in" data-sym="${esc(s.sym)}" value="${esc(meanings[s.sym] || '')}" maxlength="60"` +
+      ` placeholder="${esc(DEFAULT_NAMES[code] || s.name + ' — give it a name')}" aria-label="name for ${esc(s.name)}">`;
+  }
+  if (!allList.length) return h + '<div class="empty">not pressed yet</div>';
+  h += statsBlock(code, allList, list, inP, r, by);
+  if (!list.length) return h + `<div class="empty">nothing in ${esc(rangeLabel(r))}</div>`;
+  return h + whenList(code, list);
+}
+function statsBlock(code, allList, list, inP, r, by) {
+  const dated = list.filter((e) => e.t).sort((x, y) => x.t - y.t);
   const perDay = new Map(), hours = new Array(24).fill(0), wds = new Array(7).fill(0);
   for (const e of dated) {
     const p = P(e.t);
-    if (p.key === today) td++;
-    if (p.key >= d7) w++;
-    if (p.key >= d30) m++;
     perDay.set(p.key, (perDay.get(p.key) || 0) + 1);
     hours[p.h]++;
     wds[kWd(p.key)]++;
-    if (!firstT || e.t < firstT) firstT = e.t;
   }
-  const days = firstT ? Math.max(1, kNum(today) - kNum(P(firstT).key) + 1) : 0;
-  const avg = days ? dated.length / days : 0;
-  let h = '<div class="tiles t4">' + [
-    ['TODAY', td], ['7 DAYS', w], ['30 DAYS', m], ['PER DAY', days ? (avg < 10 ? avg.toFixed(1) : Math.round(avg)) : '–'],
-  ].map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join('') + '</div>';
+  // the same length of time just before, for the change
+  let prev = null;
+  if (!r.all) {
+    const pa = kAdd(r.a, -r.days), pb = kAdd(r.a, -1);
+    prev = allList.filter((e) => e.t && P(e.t).key >= pa && P(e.t).key <= pb).length;
+  }
+  let bestK = null, bestV = 0;
+  for (const [k, v] of perDay) if (v > bestV || (v === bestV && k > bestK)) { bestK = k; bestV = v; }
+  const daySet = new Set(perDay.keys());
+  const longest = streaks(daySet, r.a, r.b);
+  // current streak: days in a row up to today (or up to yesterday, if nothing yet today), all time
+  const allDays = new Set(allList.filter((e) => e.t).map((e) => P(e.t).key));
+  let curStreak = 0;
+  for (let k = allDays.has(r.today) ? r.today : kAdd(r.today, -1); allDays.has(k); k = kAdd(k, -1)) curStreak++;
+  const gaps = [];
+  for (let i = 1; i < dated.length; i++) gaps.push(dated[i].t - dated[i - 1].t);
+  const sortedG = gaps.slice().sort((x, y) => x - y);
+  const median = sortedG.length ? sortedG[Math.floor(sortedG.length / 2)] : null;
+  const longestGap = sortedG.length ? sortedG[sortedG.length - 1] : null;
+  const share = inP.length ? Math.round((list.length / inP.length) * 100) : 0;
+  const tile = (l, v, s = '') => `<div><span>${l}</span><b>${esc(String(v))}</b>${s ? `<small>${esc(s)}</small>` : ''}</div>`;
+  let h = '<div class="tiles t4">' +
+    tile('IN PERIOD', list.length, rangeLabel(r)) +
+    tile('PER DAY', fmtAvg(dated.length / r.days), `${r.days} ${r.days === 1 ? 'day' : 'days'}`) +
+    (code === 'ALL'
+      ? tile('VS BEFORE', prev === null ? '–' : change(list.length, prev), prev === null ? 'no earlier period' : `${prev} the ${r.days} days before`)
+      : tile('SHARE', `${share} %`, `of ${inP.length} gestures`)) +
+    (code === 'ALL'
+      ? tile('ACTIVE DAYS', `${daySet.size}/${r.days}`, `${Math.round((daySet.size / r.days) * 100)} % of days`)
+      : tile('VS BEFORE', prev === null ? '–' : change(list.length, prev), prev === null ? 'no earlier period' : `${prev} the ${r.days} days before`)) +
+    tile('BEST DAY', bestV || '–', bestK ? `${WDN[kWd(bestK)]} ${kDate(bestK)}` : '') +
+    (code === 'ALL'
+      ? tile('STREAK', `${longest} d`, `longest · now ${curStreak} d`)
+      : tile('ACTIVE DAYS', `${daySet.size}/${r.days}`, `streak ${longest} d · now ${curStreak} d`)) +
+    tile('TYPICAL GAP', median === null ? '–' : dur(median), 'median between two') +
+    tile('LONGEST PAUSE', longestGap === null ? '–' : dur(longestGap), 'in this period') +
+    '</div>';
   const facts = [];
-  if (firstT) facts.push(`first ${P(firstT).date}`, `${days} ${days === 1 ? 'day' : 'days'}`);
+  const firstAll = allList.reduce((m, e) => (e.t && (!m || e.t < m) ? e.t : m), 0);
+  const lastAll = allList.reduce((m, e) => (e.t && e.t > m ? e.t : m), 0);
+  if (firstAll) facts.push(`first ever ${P(firstAll).date}`);
+  if (lastAll) facts.push(`last ${local(lastAll).slice(0, 16)}`);
   if (dated.length >= 5) {
     const bh = hours.indexOf(Math.max(...hours)), bw = wds.indexOf(Math.max(...wds));
     facts.push(`busiest hour ${String(bh).padStart(2, '0')}–${String((bh + 1) % 24).padStart(2, '0')}`, `most on ${WDN[bw]}`);
@@ -1104,27 +1314,18 @@ function statsBlock(list) {
   const undated = list.length - dated.length;
   if (undated) facts.push(`${undated} without time yet`);
   if (facts.length) h += `<div class="g-line">${esc(facts.join(' · '))}</div>`;
+  if (code === 'ALL' && inP.length) {   // which gestures make up the period
+    h += '<h3 class="g-h">MIX</h3><div class="mix">' + SERIES.filter((s) => by[s.code].length).map((s) => {
+      const n = by[s.code].filter((e) => inR(r, e)).length;
+      return `<div><span class="sym">${esc(s.sym)}</span><span class="m">${esc(gName(s))}</span><span>${n}</span><span class="pc">${inP.length ? Math.round((n / inP.length) * 100) : 0} %</span></div>`;
+    }).join('') + '</div>';
+  }
   if (!dated.length) return h;
-  // last 14 days, oldest left, today right
-  const keys = Array.from({ length: 14 }, (_, i) => kAdd(today, i - 13));
-  const vals = keys.map((k) => perDay.get(k) || 0);
-  const W = Math.max(260, Math.min(640, document.body.clientWidth - 32)), H = 64, gap = 3;
-  const bw = (W - gap * 13) / 14, max = Math.max(1, ...vals);
-  let svg = `<svg width="${W}" height="${H + 30}" viewBox="0 0 ${W} ${H + 30}" role="img" aria-label="per day, last 14 days">`;
-  svg += `<line x1="0" x2="${W}" y1="${H + 12}" y2="${H + 12}" stroke="var(--axis)"/>`;
-  keys.forEach((k, i) => {
-    const v = vals[i], x = i * (bw + gap), bh = v ? Math.max(3, (v / max) * H) : 0;
-    if (v) {
-      svg += `<rect x="${x.toFixed(1)}" y="${(H + 12 - bh).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="${k === today ? 'var(--fg)' : 'var(--bar)'}"/>`;
-      svg += `<text class="v" x="${(x + bw / 2).toFixed(1)}" y="${(H + 8 - bh).toFixed(1)}" text-anchor="middle">${v}</text>`;
-    }
-    svg += `<text x="${(x + bw / 2).toFixed(1)}" y="${H + 26}" text-anchor="middle">${k === today ? 'now' : WDN[kWd(k)][0]}</text>`;
-  });
-  svg += '</svg>';
-  h += `<h3 class="g-h">LAST 14 DAYS</h3><div class="g-chart">${svg}</div>`;
-  // hours of the day, all days together
+  const pb = periodBars(r, perDay);
+  h += `<h3 class="g-h">PER ${pb.unit.toUpperCase()} — ${esc(rangeLabel(r).toUpperCase())}</h3><div class="g-chart">${pb.svg}</div>`;
+  h += `<h3 class="g-h">WEEKDAY</h3><div class="g-chart">${bars(WDN, wds, (k) => k, (k, i) => false, 'per weekday')}</div>`;
   const hm = Math.max(1, ...hours);
-  h += '<h3 class="g-h">TIME OF DAY — all days</h3><div class="hours">' +
+  h += '<h3 class="g-h">TIME OF DAY</h3><div class="hours">' +
     hours.map((v, i) => `<i title="${String(i).padStart(2, '0')}:00 — ${v}"><b style="opacity:${v ? (0.18 + 0.82 * v / hm).toFixed(2) : 0}"></b></i>`).join('') +
     '</div><div class="hours-x"><span>00</span><span>06</span><span>12</span><span>18</span></div>';
   return h;
@@ -1132,14 +1333,7 @@ function statsBlock(list) {
 
 // When: newest first, grouped by day. In TOTAL each row also shows which gesture it was.
 function whenList(code, list) {
-  let h = '';
-  if (code !== 'ALL' && code !== 'O') {
-    const s = BY_CODE[code];
-    h += `<input class="g-in" data-sym="${esc(s.sym)}" value="${esc(meanings[s.sym] || '')}" maxlength="60"` +
-      ` placeholder="${esc(s.name)} — give it a name" aria-label="name for ${esc(s.name)}">`;
-  }
-  if (!list.length) return h + '<div class="empty">not pressed yet</div>';
-  h += statsBlock(list) + '<h3 class="g-h">WHEN — newest first</h3>';
+  let h = '<h3 class="g-h">WHEN — newest first</h3>';
   const sorted = list.slice().sort((x, y) => (y.t || 0) - (x.t || 0) || y.first - x.first);
   const today = P(nowS()).key, yest = kAdd(today, -1);
   const groups = new Map();
@@ -1167,6 +1361,28 @@ function whenList(code, list) {
   }
   if (sorted.length > openRows) h += `<button class="more" data-more="1">SHOW ${Math.min(HOME_ROWS, sorted.length - openRows)} MORE</button>`;
   return h;
+}
+
+// ── RESET → remove the last 10 minutes / hour / 24 hours / 7 days, on this phone ──
+// By the time the earring stamped each press. Undated presses (no clock yet) are not touched.
+function recentEvents(sec) {
+  const from = nowS() - sec;
+  return buildEvents().filter((e) => e.t && e.t >= from);
+}
+async function removeRecent(sec, label) {
+  if (!KEY || !logId) { log('nothing to remove'); return; }
+  const es = recentEvents(sec);
+  if (!es.length) { hint(`nothing in the ${label}`); return; }
+  await presses.ready;
+  const seqs = new Set();
+  for (const e of es) for (const p of e.presses) seqs.add(p.seq);
+  for (const q of seqs) { presses.delete(q); hidSet.add(q); }
+  hidden[logId] = [...hidSet];
+  saveSoon('hidden');
+  persistSoon();
+  log(`removed ${es.length} ${es.length === 1 ? 'gesture' : 'gestures'} of the ${label} from this phone (the earring keeps its copy until RESET EVERYTHING)`);
+  hint(`removed ${es.length} — ${label}`);
+  render();
 }
 
 function renderDevice(all) {
@@ -1413,11 +1629,13 @@ function setLogId(id) {
   flush();
   logId = id;
   store.set('earlog-last-logid', logId);
+  hidSet = new Set(hidden[id] || []);
   presses = openLog(id);
 }
 function addPress(f, src) {
   // R|P,seq,utc,q,duration_ms,boot,device_s[,gesture]
   const p = { seq: +f[1], t: +f[2], q: f[3], held: +f[4], boot: +f[5], dev: +f[6], g: f[7] || '', src, rx: Date.now() };
+  if (hidSet.has(p.seq)) return;   // removed on this phone (RESET → last …)
   const old = presses.get(p.seq);
   if (old && old.src === 'live' && src === 'backlog') { p.src = 'live'; p.rx = old.rx; }
   presses.set(p.seq, p);
@@ -1579,7 +1797,7 @@ function setConnected(on) {
   $('connect').textContent = on ? 'DISCONNECT' : 'CONNECT';
   $('all').disabled = !on;
   $('resetAll').disabled = !on;
-  if (!on) { rxChar = null; $('long').disabled = $('gap').disabled = true; envFetching = null; calPending = null; }
+  if (!on) { rxChar = null; envFetching = null; calPending = null; }
   if (KEY) render();   // strip: CONNECTED / LAST SYNC, battery flashing only while connected
 }
 async function connect() {
@@ -1691,7 +1909,7 @@ async function exportEvents() {
   buildEvents().forEach((e, i) => {
     const p = e.t ? P(e.t) : null;
     const row = [i + 1, p ? p.date : '', p ? p.time : '', p ? WDN[p.wd] : '', e.t ? new Date(e.t * 1000).toISOString() : '',
-      e.code, e.sym, meanings[e.sym] || '', e.q, e.first, e.last, e.dur];
+      e.code, e.sym, gName(BY_CODE[e.code]), e.q, e.first, e.last, e.dur];
     if (sensed) {
       const w = witOf.get(e.first), ok = w && !(w.flags & 1);
       row.push(...(ok ? [w.n, w.near, w.max > -128 ? w.max : '', w.apple, w.google, w.microsoft, w.samsung, w.named, w.tags,
@@ -1721,7 +1939,7 @@ async function exportBackup() {
   const n = Object.values(logs).reduce((a, r) => a + r.length, 0);
   const envRows = [];
   for (const name of await vault.names('env-')) envRows.push(...(await vault.get(name, [])));
-  const box = await seal({ logs, conns, meanings, lastLogId: logId, env: envRows }, KEY, 'earlog-backup-1');
+  const box = await seal({ logs, conns, meanings, hidden: await vault.get('hidden', {}), lastLogId: logId, env: envRows }, KEY, 'earlog-backup-1');
   const file = {
     format: 'earlog-backup', version: 1, created: new Date().toISOString(),
     note: 'Encrypted EARLOG backup. Open it with RESTORE BACKUP on the EARLOG page and the passphrase in use when it was made.',
@@ -1780,9 +1998,6 @@ function setTiming(longMs, gapMs) {
   settings.long = longMs;
   settings.gap = gapMs;
   store.set('earlog-settings', settings);
-  $('long').value = longMs;
-  $('gap').value = gapMs;
-  $('long').disabled = $('gap').disabled = !rxChar;
   render();
 }
 
@@ -1811,10 +2026,13 @@ async function clearPhoneData(alsoMeanings) {
     for (const k of await vault.names('presses-')) await vault.del(k);
     for (const k of await vault.names('env-')) await vault.del(k);
     await vault.del('connections');
+    await vault.del('hidden');
     if (alsoMeanings) await vault.del('meanings');
   } catch (e) { log('error: ' + e.message); }
   presses = emptyMap();
   conns = [];
+  hidden = {};
+  hidSet = new Set();
   env = new Map();
   envMonths = new Map();
   envDirty.clear();
@@ -1858,6 +2076,26 @@ function openMore(section) {
 }
 $('moreBtn').onclick = () => showMore($('more').hidden);
 $('strip').onclick = () => openMore('earring');
+$('period').onclick = (ev) => {
+  const b = ev.target.closest('button[data-p]');
+  if (!b) return;
+  period.p = b.dataset.p;
+  if (period.p === 'custom' && !(period.from && period.to)) { const t = P(nowS()).key; period.from = kAdd(t, -6); period.to = t; }
+  store.set('earlog-period', period);
+  openRows = HOME_ROWS;
+  render();
+};
+for (const id of ['pFrom', 'pTo']) {
+  $(id).onchange = () => {
+    if ($(id).value) period[id === 'pFrom' ? 'from' : 'to'] = $(id).value;
+    store.set('earlog-period', period);
+    openRows = HOME_ROWS;
+    render();
+  };
+}
+for (const [id, sec, label] of [['rm600', 600, 'last 10 minutes'], ['rm3600', 3600, 'last hour'], ['rm86400', 86400, 'last 24 hours'], ['rm604800', 604800, 'last 7 days']]) {
+  twoTap($(id), () => `TAP AGAIN — REMOVE ${recentEvents(sec).length}`, () => removeRecent(sec, label));
+}
 for (const d of document.querySelectorAll('#more details')) {
   d.addEventListener('toggle', () => {
     if (!d.open) return;
@@ -1892,15 +2130,6 @@ $('home').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.tar
 
 // ── wiring the page ──────────────────────────────────────────────
 if (!navigator.bluetooth) { $('nobt').style.display = 'block'; $('connect').disabled = true; }
-$('gap').value = settings.gap;
-$('long').value = settings.long;
-for (const id of ['gap', 'long']) {
-  $(id).onchange = async () => {
-    const l = Math.round(+$('long').value), g = Math.round(+$('gap').value);
-    if (!(l >= 200 && l <= 4000 && g >= 150 && g <= 1500)) { log('timing out of range: long 200–4000 ms, pause 150–1500 ms'); return; }
-    try { await send(`G${l},${g}`); } catch (e) { log('error: ' + e.message); }
-  };
-}
 $('connect').onclick = connect;
 $('export').onclick = exportEvents;
 $('raw').onclick = exportRaw;
@@ -1913,9 +2142,10 @@ $('restoreFile').onchange = (ev) => {
 };
 $('lockBtn').onclick = () => lockNow().catch((e) => log('error: ' + e.message));
 $('lockForm').onsubmit = submitLock;
-$('termsLink').onclick = showTerms;
-$('termsBtn').onclick = showTerms;
+$('termsLink').onclick = () => showTerms(false);
 $('termsClose').onclick = hideTerms;
+$('termsAccept').onclick = acceptTerms;
+$('termsInline').innerHTML = $('termsBody').innerHTML;   // the same text, under ⋯ → TERMS
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !$('terms').hidden) hideTerms(); });
 twoTap($('forgetAll'), () => 'TAP AGAIN — DELETE EVERYTHING ON THIS PHONE', forgetEverything);
 twoTap($('forgetLock'), () => 'TAP AGAIN — DELETE THE LOG ON THIS PHONE', forgetEverything);
