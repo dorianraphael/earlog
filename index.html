@@ -6,7 +6,7 @@
 <!-- Privacy guarantee anyone can check: connect-src 'none' blocks every network request this page could make,
      so press data cannot leave it except as files the wearer saves. The script hash is updated by
      tools/csp_hash.py after every edit of the script (otherwise the browser refuses to run it). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2zdTI/+MZh2Q2t3uGtrbnflP+2G/yUiEgc269sGwHJo='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gTNCTbrMLpXcqVgAypCtqhzykKKlgyg288c3of0IJWg='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0a0a0a">
 <title>EARLOG</title>
@@ -126,6 +126,15 @@
   .tiles b { display:block; font-size:18px; font-weight:400; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .tiles small { display:block; color:var(--dim); font-size:10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .meta { padding:10px 16px 12px; color:var(--dim); font-size:11px; }
+  .pw { padding:4px 16px 8px; }
+  .pw table { width:100%; border-collapse:collapse; font-size:12px; }
+  .pw th { text-align:left; color:var(--dim); font-weight:400; font-size:10px; letter-spacing:.12em; padding:6px 0 4px; border-bottom:1px solid var(--line); }
+  .pw td { padding:5px 0; border-bottom:1px solid var(--line); vertical-align:top; }
+  .pw td.n, .pw th.n { text-align:right; padding-left:8px; white-space:nowrap; }
+  .pw tr.top td { color:var(--fg); }
+  .pw tr.top td:first-child::after { content:'  ← most'; color:var(--hot); }
+  .pw .sum { padding:8px 0 2px; color:var(--dim); font-size:11px; line-height:1.5; }
+  .pw .warnline { color:var(--hot); }
   .bar { display:flex; flex-wrap:wrap; gap:8px; padding:4px 16px 12px; }
   .chart { padding:4px 8px 10px 8px; min-height:40px; }
   .chart svg { display:block; overflow:visible; }
@@ -219,6 +228,9 @@
     <div class="bar"><button id="all" disabled>FETCH ALL AGAIN</button></div>
     <h2>BATTERY — read at each connection</h2>
     <div class="chart" id="batt"></div>
+    <h2>POWER — where the charge went</h2>
+    <div class="pw" id="power"><div class="sum">firmware 2.0 or later keeps this record; connect to read it</div></div>
+    <div class="bar"><button id="powerNew" disabled>NEW RECORD</button></div>
   </details>
   <details data-s="save">
     <summary>SAVE<small id="sumSave">backup and export</small></summary>
@@ -411,6 +423,10 @@ const wearCfg = Object.assign({ idle: 10 }, store.get('earlog-wear', {}));
 let envVer = 0;   // bumps on every change of the sensor records (wear states are worked out again)
 
 let device = null, rxChar = null, textBuf = '', info = null, showRows = 300;
+let power = null;            // the earring's energy record (PW line, fw ≥ 2.0)
+let linkT0 = 0;              // when this connection came up (for the auto-off countdown)
+const KEEPALIVE_MS = window.__keepaliveMs || 20000;   // fw ≥ 2.0 closes a session after 1 min without a word
+const SESSION_MAX_S = 300;   // … and 5 min after connecting at the latest
 
 // ── private storage ──────────────────────────────────────────────
 // Everything personal (presses, battery history, gesture meanings) sits in this browser's IndexedDB,
@@ -1086,6 +1102,7 @@ function renderStrip() {
 function render() {
   const all = buildEvents();
   renderStrip();
+  if ($('more') && !$('more').hidden) renderPower();
   renderPeriod();
   renderHome(all);
   renderDevice(all);
@@ -1407,6 +1424,53 @@ function renderDevice(all) {
   $('devline').textContent = parts.join('  ·  ');
 }
 
+// The energy record, split by state with the firmware's estimates (EST_… in the sketch, mirrored here).
+const EST = { adv: 150, conn: 120, red: 2000, blue: 1000, green: 1500, awake: 3500, writeUc: 600 };
+const RESET_WHY = [[1, 'reset pin'], [2, 'watchdog'], [4, 'software'], [8, 'lockup'], [65536, 'wake from off'], [1048576, 'USB plugged']];
+function pdur(s) {
+  if (s < 90) return `${Math.round(s)} s`;
+  if (s < 5400) return `${Math.round(s / 60)} min`;
+  if (s < 172800) return `${(s / 3600).toFixed(s < 36000 ? 1 : 0)} h`;
+  return `${(s / 86400).toFixed(1)} d`;
+}
+function renderPower() {
+  const el = $('power');
+  $('powerNew').disabled = !(rxChar && info && fw2(info.fw));
+  if (!power) {
+    el.innerHTML = `<div class="sum">${info && !fw2(info.fw) ? `firmware ${esc(info.fw)} keeps no energy record — 2.0 does` : 'firmware 2.0 or later keeps this record; connect to read it'}</div>`;
+    return;
+  }
+  const P = power, h = (uas) => uas / 3600 / 1000;   // µA·s → mAh
+  const rows = [
+    ['Resting (asleep)', pdur(P.since), h(P.since * P.sleepUa)],
+    ['Bluetooth: waiting for the phone', pdur(P.adv), h(P.adv * EST.adv)],
+    ['Bluetooth: connected', pdur(P.conn), h(P.conn * EST.conn)],
+    ['LED red', pdur(P.red / 1000), h(P.red / 1000 * EST.red)],
+    ['LED blue', pdur(P.blue / 1000), h(P.blue / 1000 * EST.blue)],
+    ['LED green / amber (USB)', pdur(P.green / 1000), h(P.green / 1000 * EST.green)],
+    ['Chip awake', `${pdur(P.awake / 1000)} · ${P.wakes} wakes`, h(P.awake / 1000 * EST.awake)],
+    ['Flash writes', `${P.writes}×`, h(P.writes * EST.writeUc)],
+  ];
+  const total = rows.reduce((a, r) => a + r[2], 0);
+  const top = rows.reduce((m, r, i) => (r[2] > rows[m][2] ? i : m), 0);
+  const avgUa = P.since ? (total * 3600 * 1000) / P.since : 0;   // the rows' sum, so the summary matches them
+  const lifeH = avgUa ? (P.cap * 1000) / avgUa : 0;
+  const why = !P.reset ? 'power-on or brown-out' : RESET_WHY.filter(([b]) => P.reset & b).map(([, w]) => w).join(', ') || `0x${P.reset.toString(16)}`;
+  const wph = P.since ? Math.round(P.wakes / (P.since / 3600)) : 0;
+  const warns = [];
+  if (P.since > 600 && wph > 20000) warns.push(`the chip wakes ${wph} times an hour — something keeps it busy`);
+  if (P.since > 600 && P.conn / P.since > 0.2) warns.push(`connected ${Math.round(P.conn / P.since * 100)} % of the time — close the page when done`);
+  if (P.boots > 3 && P.since < 86400) warns.push(`${P.boots} power-ups in this record — a weak cell or a loose contact resets it`);
+  el.innerHTML = '<table><tr><th>WHERE</th><th class="n">TIME</th><th class="n">mAh</th><th class="n">%</th></tr>' +
+    rows.map((r, i) => `<tr${i === top ? ' class="top"' : ''}><td>${esc(r[0])}</td><td class="n">${esc(r[1])}</td>` +
+      `<td class="n">${r[2] < 0.01 ? '<0.01' : r[2].toFixed(2)}</td><td class="n">${total ? Math.round(r[2] / total * 100) : 0}</td></tr>`).join('') +
+    '</table><div class="sum">' +
+    `${pdur(P.since)} counted · ${total < 0.01 ? '<0.01' : total.toFixed(2)} mAh used (estimate) · average ${avgUa < 100 ? avgUa.toFixed(1) : Math.round(avgUa)} µA` +
+    (lifeH ? ` · at this rate ${pdur(lifeH * 3600)} per ${P.cap} mAh` : '') +
+    `<br>${P.gestures} gestures · ${P.boots} power-ups · last: ${esc(why)} · read ${esc(ago(P.t))}` +
+    warns.map((w) => `<br><span class="warnline">${esc(w)}</span>`).join('') + '</div>';
+}
+
 function renderBattery() {
   const el = $('batt');
   const name = info ? info.name : conns.length ? conns[conns.length - 1].name : null;
@@ -1667,13 +1731,21 @@ function onLine(line) {
           (info.pct != null && info.pct >= 0 ? ` · battery ${info.pct} %` : ''));
       if (f[8] !== undefined) setTiming(+f[8], +f[9]);
       if (info.ignored) log(`${info.ignored} unrecognised gestures ignored since the earring powered up`);
-      if (ledBlue(info.fw)) {   // nRF fw ≥ 1.2: blue LED while a phone is connected
+      if (fw2(info.fw)) {   // fw ≥ 2.0: battery first
+        log('earring: blue blip every 3 s while connected · closes by itself 1 min after this page goes quiet, 5 min at most · leaving the page disconnects');
+      } else if (ledBlue(info.fw)) {   // nRF fw ≥ 1.2: blue LED while a phone is connected
         $('state').textContent = `connected · ${info.name} · LED blue until you DISCONNECT`;
         log('earring LED: steady blue while this phone is connected · DISCONNECT ends the session and turns it off');
       }
       render();
       break;
     case 'CFG': setTiming(+f[1], +f[2]); log(`timing on earring: long ≥ ${f[1]} ms, pause ≤ ${f[2]} ms`); break;
+    case 'PW':
+      power = { since: +f[1], adv: +f[2], conn: +f[3], red: +f[4], blue: +f[5], green: +f[6], awake: +f[7],
+                wakes: +f[8], writes: +f[9], gestures: +f[10], boots: +f[11], reset: parseInt(f[12], 16) || 0,
+                uah: +f[13], sleepUa: +f[14], cap: +f[15], t: nowS() };
+      render();
+      break;
     case 'R': addPress(f, 'backlog'); persistSoon(); scheduleRender(); break;
     case 'P':
       addPress(f, 'live');
@@ -1786,6 +1858,31 @@ async function fetchEnv(from) {
   envFetching = { from, n: 0 };
   await send('E' + from);
 }
+// nRF firmware 2.0 and later: battery first — session closes by itself, energy record, keep-alive.
+function fw2(fw) {
+  const m = /^(\d+)\.(\d+)-nrf$/.exec(fw || '');
+  return !!m && +m[1] >= 2;
+}
+setInterval(() => {   // keep-alive while the page is on screen; nothing while hidden
+  if (rxChar && info && fw2(info.fw) && !document.hidden) send('K').catch(() => {});
+}, KEEPALIVE_MS);
+setInterval(() => {   // auto-off countdown in the status line
+  if (!rxChar || !info || !fw2(info.fw) || !linkT0) return;
+  const left = Math.max(0, SESSION_MAX_S - Math.round((Date.now() - linkT0) / 1000));
+  $('state').textContent = `connected · ${info.name} · closes by itself in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+}, 1000);
+function hangUp(why) {   // end the session and drop the link now (a hidden page may be frozen any moment)
+  if (!device || !device.gatt.connected) return;
+  const d = device, ch = rxChar;
+  const drop = () => { try { if (d.gatt.connected) d.gatt.disconnect(); } catch (e) { /* already gone */ } };
+  if (ch) {   // Z straight away, outside the send queue; the link goes once it is out, or after 0.3 s
+    const z = new TextEncoder().encode('Z');
+    const w = ch.writeValueWithoutResponse ? ch.writeValueWithoutResponse(z)
+      : ch.writeValueWithResponse ? ch.writeValueWithResponse(z) : ch.writeValue(z);
+    Promise.race([w, new Promise((r) => setTimeout(r, 300))]).then(drop, drop);
+  } else drop();
+  log(`disconnected: ${why} — the earring stops its radio`);
+}
 // nRF firmware 1.2 and later: LED orange while the earring waits for the phone, blue once connected.
 function ledBlue(fw) {
   const m = /^(\d+)\.(\d+)-nrf$/.exec(fw || '');
@@ -1797,7 +1894,7 @@ function setConnected(on) {
   $('connect').textContent = on ? 'DISCONNECT' : 'CONNECT';
   $('all').disabled = !on;
   $('resetAll').disabled = !on;
-  if (!on) { rxChar = null; envFetching = null; calPending = null; }
+  if (!on) { rxChar = null; envFetching = null; calPending = null; linkT0 = 0; } else linkT0 = Date.now();
   if (KEY) render();   // strip: CONNECTED / LAST SYNC, battery flashing only while connected
 }
 async function connect() {
@@ -2043,6 +2140,10 @@ async function clearPhoneData(alsoMeanings) {
 }
 let wipePending = null;   // meanings flag of a RESET EVERYTHING waiting for the earring's OK
 twoTap($('clearPhone'), () => `TAP AGAIN — DELETE ${buildEvents().length} EVENTS HERE`, () => clearPhoneData($('forgetMeanings').checked));
+twoTap($('powerNew'), () => 'TAP AGAIN — START A NEW RECORD', async () => {
+  await send('PR');
+  log('energy record: started again on the earring');
+});
 twoTap($('resetAll'), () => {
   const unsaved = info ? Math.max(0, info.count - info.saved) : 0;
   return `TAP AGAIN — ERASE ${info ? info.count : ''} ON EARRING${unsaved ? `, ${unsaved} NOT EXPORTED` : ''}`;
@@ -2149,8 +2250,12 @@ $('termsInline').innerHTML = $('termsBody').innerHTML;   // the same text, under
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !$('terms').hidden) hideTerms(); });
 twoTap($('forgetAll'), () => 'TAP AGAIN — DELETE EVERYTHING ON THIS PHONE', forgetEverything);
 twoTap($('forgetLock'), () => 'TAP AGAIN — DELETE THE LOG ON THIS PHONE', forgetEverything);
-addEventListener('pagehide', () => { flush(); });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+addEventListener('pagehide', () => { flush(); hangUp('page closed'); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'hidden') return;
+  flush();
+  hangUp('page left the screen');   // battery: a hidden page never keeps the earring connected
+});
 $('all').onclick = () => { send('F').catch((e) => log('error: ' + e.message)); fetchEnv(0).catch((e) => log('error: ' + e.message)); };
 let resizeT = null;
 addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(render, 150); });
