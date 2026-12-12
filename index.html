@@ -6,14 +6,14 @@
 <!-- Privacy guarantee anyone can check: connect-src 'none' blocks every network request this page could make,
      so press data cannot leave it except as files the wearer saves. The script hash is updated by
      tools/csp_hash.py after every edit of the script (otherwise the browser refuses to run it). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gTNCTbrMLpXcqVgAypCtqhzykKKlgyg288c3of0IJWg='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p/eFEOKcCC5y6DGnRxHA+r4Vgf/FN6GKNj7Sr1K78/E='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0a0a0a">
 <title>EARLOG</title>
 <style>
   :root {
     --bg:#0a0a0a; --fg:#d6d6d6; --dim:#6a6a6a; --line:#1f1f1f; --hot:#ff3b1f;
-    --grid:#1f1f1f; --axis:#383835; --track:#161616; --bar:#a8a8a8; --amber:#ffb000; --green:#52d273;
+    --grid:#1f1f1f; --axis:#383835; --track:#161616; --bar:#a8a8a8; --amber:#ffb000; --green:#52d273; --turq:#40e0d0;
     /* No colour coding: gestures are told apart by their symbol and the name you gave them, nothing else. */
   }
   * { box-sizing:border-box; }
@@ -27,7 +27,8 @@
   h1 { margin:0; font-size:15px; letter-spacing:.22em; font-weight:600; }
   h2 { margin:0; padding:16px 16px 4px; font-size:11px; letter-spacing:.16em; color:var(--dim); font-weight:400; }
   #state { color:var(--dim); margin-top:6px; font-size:12px; }
-  #state.on { color:var(--hot); }
+  #state.on { color:var(--turq); }   /* the earring's LED is turquoise while connected */
+  .turq { color:var(--turq) !important; }
   button { background:none; color:var(--fg); border:1px solid #444; padding:10px 13px; font:inherit; letter-spacing:.08em; cursor:pointer; }
   button:disabled { color:#333; border-color:#1d1d1d; cursor:default; }
   button.hot { border-color:var(--hot); color:var(--hot); }
@@ -1096,7 +1097,7 @@ function renderStrip() {
     cell('BATTERY', d ? batteryText(d) : '–', batteryCls(d)) +
     cell('ON EARRING', d ? d.count : '–') +
     cell('UNSAVED', unsaved == null ? '–' : unsaved) +
-    cell(rxChar ? 'CONNECTED' : 'LAST SYNC', rxChar ? 'now' : last ? agoShort(last.t) : '–');
+    cell(rxChar ? 'CONNECTED' : 'LAST SYNC', rxChar ? 'now' : last ? agoShort(last.t) : '–', rxChar ? 'turq' : '');
 }
 
 function render() {
@@ -1446,8 +1447,8 @@ function renderPower() {
     ['Bluetooth: waiting for the phone', pdur(P.adv), h(P.adv * EST.adv)],
     ['Bluetooth: connected', pdur(P.conn), h(P.conn * EST.conn)],
     ['LED red', pdur(P.red / 1000), h(P.red / 1000 * EST.red)],
-    ['LED blue', pdur(P.blue / 1000), h(P.blue / 1000 * EST.blue)],
-    ['LED green / amber (USB)', pdur(P.green / 1000), h(P.green / 1000 * EST.green)],
+    ['LED blue (pairing, connected)', pdur(P.blue / 1000), h(P.blue / 1000 * EST.blue)],
+    ['LED green (connected, charging)', pdur(P.green / 1000), h(P.green / 1000 * EST.green)],
     ['Chip awake', `${pdur(P.awake / 1000)} · ${P.wakes} wakes`, h(P.awake / 1000 * EST.awake)],
     ['Flash writes', `${P.writes}×`, h(P.writes * EST.writeUc)],
   ];
@@ -1732,7 +1733,8 @@ function onLine(line) {
       if (f[8] !== undefined) setTiming(+f[8], +f[9]);
       if (info.ignored) log(`${info.ignored} unrecognised gestures ignored since the earring powered up`);
       if (fw2(info.fw)) {   // fw ≥ 2.0: battery first
-        log('earring: blue blip every 3 s while connected · closes by itself 1 min after this page goes quiet, 5 min at most · leaving the page disconnects');
+        const v = /^(\d+)\.(\d+)-nrf$/.exec(info.fw), turq = !!v && (+v[1] > 2 || +v[2] >= 1);   // 2.1: turquoise double flash
+        log(`earring: ${turq ? 'turquoise double flash every 1.5 s' : 'blue blip every 3 s'} while connected · closes by itself 1 min after this page goes quiet, 5 min at most · leaving the page disconnects`);
       } else if (ledBlue(info.fw)) {   // nRF fw ≥ 1.2: blue LED while a phone is connected
         $('state').textContent = `connected · ${info.name} · LED blue until you DISCONNECT`;
         log('earring LED: steady blue while this phone is connected · DISCONNECT ends the session and turns it off');
