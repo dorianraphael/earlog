@@ -6,7 +6,7 @@
 <!-- Privacy guarantee anyone can check: connect-src 'none' blocks every network request this page could make,
      so press data cannot leave it except as files the wearer saves. The script hash is updated by
      tools/csp_hash.py after every edit of the script (otherwise the browser refuses to run it). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-IQ6IVMv31vCMmPdv5LhIRuw48b7L9XcW+oBLLwX17Po='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CpyNiOmQYhkpalXVVpnXuoQUCD4cmao7s1l3tM+drQg='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0a0a0a">
 <title>EARLOG</title>
@@ -181,6 +181,10 @@
   .pw tr.top td:first-child::after { content:'  ← most'; color:var(--hot); }
   .pw .sum { padding:8px 0 2px; color:var(--dim); font-size:11px; line-height:1.5; }
   .pw .warnline { color:var(--hot); }
+  .pw .chk td { padding:7px 0; line-height:1.45; }
+  .pw .chk td:first-child { width:62px; color:var(--dim); font-size:10px; letter-spacing:.12em; padding-right:10px; }
+  .pw .chk tr.bad td:last-child { color:var(--hot); }
+  .pw .chk tr.note td:last-child { color:var(--dim); }
   .bar { display:flex; flex-wrap:wrap; gap:8px; padding:4px 16px 12px; }
   .chart { padding:4px 8px 10px 8px; min-height:40px; }
   .chart svg { display:block; overflow:visible; }
@@ -280,7 +284,7 @@
     <div class="bar"><button id="all" disabled>FETCH ALL AGAIN</button></div>
     <h2>BATTERY — read at each connection</h2>
     <div class="chart" id="batt"></div>
-    <h2>POWER — where the charge went</h2>
+    <h2 id="powerH">POWER — where the charge went</h2>
     <div class="pw" id="power"><div class="sum">firmware 2.0 or later keeps this record; connect to read it</div></div>
     <div class="bar"><button id="powerNew" disabled>NEW RECORD</button></div>
   </details>
@@ -743,6 +747,7 @@ const wearCfg = Object.assign({ idle: 10 }, store.get('earlog-wear', {}));
 let envVer = 0;   // bumps on every change of the sensor records (wear states are worked out again)
 
 let device = null, rxChar = null, textBuf = '', info = null, showRows = 300;
+let pwr3 = null, vh = null;   // fw ≥ 3.0: wiring facts (PWR) and the hourly battery readings (VH)
 let power = null;            // the earring's energy record (PW line, fw ≥ 2.0)
 let linkT0 = 0;              // when this connection came up (for the auto-off countdown)
 const KEEPALIVE_MS = window.__keepaliveMs || 20000;   // fw ≥ 2.0 closes a session after 1 min without a word
@@ -1775,7 +1780,79 @@ function pdur(s) {
   if (s < 172800) return `${(s / 3600).toFixed(s < 36000 ? 1 : 0)} h`;
   return `${(s / 86400).toFixed(1)} d`;
 }
+// fw ≥ 3.0: the earring sends facts, the page draws the conclusions — wiring, the real drain, restarts.
+const fw3 = (fw) => { const m = /^(\d+)\.(\d+)-nrf$/.exec(fw || ''); return !!m && +m[1] >= 3; };
+const LIPO_V = [4200, 4100, 4000, 3900, 3800, 3700, 3600, 3500, 3400, 3300], LIPO_P = [100, 90, 80, 65, 50, 35, 20, 10, 5, 0];
+function lipoPctF(mv) {   // the earring's curve, unrounded
+  if (mv >= LIPO_V[0]) return 100;
+  for (let i = 1; i < LIPO_V.length; i++) if (mv >= LIPO_V[i]) return LIPO_P[i] + (LIPO_P[i - 1] - LIPO_P[i]) * (mv - LIPO_V[i]) / (LIPO_V[i - 1] - LIPO_V[i]);
+  return 0;
+}
+const SHOULD_MA = 0.03;   // a healthy earring: ≈ 10–20 µA asleep + the 10 s flash + a sync a day
+// The average current from the hourly readings: the latest stretch on battery. Straight after USB the cell
+// settles for an hour, so that hour is skipped. Two readings are averaged at each end against noise.
+function drainOf(h, cap) {
+  if (!h || !h.v.length) return null;
+  const v = h.v, end = v.length - 1;
+  if (v[end] <= 0) return { usb: true };
+  let start = end;
+  while (start > 0 && v[start - 1] > 0) start--;
+  if (start > 0 && start < end) start++;
+  const n = end - start, hours = (n * h.period) / 3600;
+  if (n < 2) return { short: true, hours };
+  const k = n >= 4 ? 2 : 1, avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  const a = avg(v.slice(start, start + k)), b = avg(v.slice(end - k + 1, end + 1));
+  const span = ((n - (k - 1)) * h.period) / 3600;
+  const used = Math.max(0, ((lipoPctF(a) - lipoPctF(b)) / 100) * cap);
+  return { hours, span, a, b, used, ma: used / span, floor: 1 / span };   // below ≈ 1 mAh the voltage can't tell
+}
+function wiringOf(d) {   // [class, text]
+  const V = (mv) => (mv / 1000).toFixed(2) + ' V';
+  if (d.usb) return ['note', `USB power is present${d.chg === true ? ', the LiPo is charging' : d.chg === false ? ', the LiPo is full' : ''}. ` +
+    'If no cable is plugged in, the battery is on the 5V pin: there it runs the charger chip (≈ 3 mA) and never charges. Move it to BAT+ / BAT−.'];
+  if (d.vdd > 3420) return ['bad', `The 3V3 pin is at ${V(d.vdd)}: the battery feeds it directly or through the diode, not BAT+ / BAT−. ` +
+    'A LiPo there never charges, and a full one is over the chip\'s 3.6 V limit. Move it to BAT+ / BAT−.'];
+  if (d.vbat >= 2500) return d.vbat < 3350 ? ['bad', `LiPo on BAT+ / BAT− at ${V(d.vbat)}: nearly empty. Charge it (USB-C, ≈ 2 h; the small red LED goes out when full).`]
+    : ['ok', `LiPo on BAT+ / BAT− at ${V(d.vbat)}, chip at ${V(d.vdd)}: wired right.`];
+  if (d.vbat < 1000 && d.vdd >= 2000) return ['ok', `Nothing on BAT+ / BAT−, chip at ${V(d.vdd)}: the coin-cell build (CR1632 → diode → 3V3).`];
+  return ['note', `BAT+ reads ${V(d.vbat)}, the chip ${V(d.vdd)}: unusual. Check the battery wires and their solder joints.`];
+}
+function renderPowerCheck() {
+  const el = $('power'), d = pwr3;
+  $('powerH').textContent = 'POWER CHECK — wiring and the real drain';
+  $('powerNew').hidden = true;
+  if (!d) { el.innerHTML = '<div class="sum">connect: the earring sends its battery readings of the last 48 hours</div>'; return; }
+  const V = (mv) => (mv / 1000).toFixed(2) + ' V', rows = [];
+  rows.push(['WIRING', ...wiringOf(d)]);
+  const lipo = d.vbat >= 2500;
+  if (!lipo) rows.push(['DRAIN', 'note', 'Coin cell: its voltage stays flat until the end, so the drain cannot be read from it. A multimeter can (README, section 4).']);
+  else {
+    const r = drainOf(vh, d.cap);
+    if (!r) rows.push(['DRAIN', 'note', 'no battery readings yet']);
+    else if (r.usb) rows.push(['DRAIN', 'note', 'On USB now. The real drain shows after 2–3 hours on the battery: connect again then.']);
+    else if (r.short) rows.push(['DRAIN', 'note', `On the battery for ${pdur(r.hours * 3600)} — the drain shows after 2–3 hours: connect again then.`]);
+    else if (r.used < 1) rows.push(['DRAIN', 'ok', `${pdur(r.span * 3600)} on the battery: ${V(r.a)} → ${V(r.b)}, no measurable drop — below ≈ ${r.floor.toFixed(2)} mA. ` +
+      `Healthy is ≈ ${SHOULD_MA} mA; the longer it runs, the finer this gets.`]);
+    else {
+      const cls = r.ma >= 0.5 ? 'bad' : r.ma >= 0.1 ? 'note' : 'ok';
+      const what = r.ma >= 0.5 ? `about ${Math.round(r.ma / SHOULD_MA)}× what it should be (≈ ${SHOULD_MA} mA)` : r.ma >= 0.1 ? `high: it should be ≈ ${SHOULD_MA} mA` : 'as it should be';
+      rows.push(['DRAIN', cls, `${pdur(r.span * 3600)} on the battery: ${V(r.a)} → ${V(r.b)} ≈ ${r.used.toFixed(1)} mAh ≈ ${r.ma.toFixed(2)} mA average — ${what}. ` +
+        `At this rate ${pdur((d.cap / r.ma) * 3600)} per charge. (From the voltage, so ± 30 %.)`]);
+    }
+  }
+  const why = !d.reset ? 'power-on or brown-out' : RESET_WHY.filter(([b]) => d.reset & b).map(([, w]) => w).join(', ') || `0x${d.reset.toString(16)}`;
+  const wph = d.up >= 1800 ? Math.round(d.wakes / (d.up / 3600)) : null;
+  const noisy = wph != null && wph > 3000;
+  rows.push(['CHIP', noisy ? 'bad' : 'ok', `${d.boots} power-ups so far · this one: ${why} · running ${pdur(d.up)}` +
+    (wph != null ? ` · ${wph} wake-ups an hour (normal ≈ 400)` : '') +
+    (noisy ? '. Too many: something on the button line — sweat, a bare wire or the silver body touching D5?' : '')]);
+  el.innerHTML = '<table class="chk">' + rows.map(([l, c, t]) => `<tr class="${c}"><td>${esc(l)}</td><td>${esc(t)}</td></tr>`).join('') +
+    `</table><div class="sum">read ${esc(ago(d.t))} · the earring measures its battery every hour and keeps 48 readings. Measured with a meter instead: README, section 4.</div>`;
+}
 function renderPower() {
+  if ((info && fw3(info.fw)) || pwr3) { renderPowerCheck(); return; }
+  $('powerH').textContent = 'POWER — where the charge went';
+  $('powerNew').hidden = false;
   const el = $('power');
   $('powerNew').disabled = !(rxChar && info && fw2(info.fw));
   if (!power) {
@@ -1816,7 +1893,8 @@ function renderPower() {
 function renderBattery() {
   const el = $('batt');
   const name = info ? info.name : conns.length ? conns[conns.length - 1].name : null;
-  const pts = conns.filter((c) => c.mv && (!name || c.name === name));
+  const pts = conns.filter((c) => c.mv && (!name || c.name === name))
+    .map((c) => (c.power === 'lipo' && c.rest > 2500 ? Object.assign({}, c, { mv: c.rest }) : c));
   if (pts.length < 2) { el.innerHTML = '<div class="empty">the voltage is saved at every connection — the trend appears from the second one</div>'; TIPS.batt = []; return; }
   const coin = pts[pts.length - 1].power === 'coin';
   const width = W(el), height = 130, padL = 38, padR = 50, padT = 10, padB = 20;
@@ -2064,8 +2142,10 @@ function onLine(line) {
         setNoise(+f[18], +f[19], f[21] === undefined ? undefined : +f[21]);   // f[21]: noise floor, fw ≥ 2.1
       }
       hiSeen = true;
+      pwr3 = null;
+      vh = null;
       setLogId(info.logId);
-      conns.push({ t: nowS(), name: info.name, fw: info.fw, mv: info.mv, count: info.count, saved: info.saved, ignored: info.ignored, power: info.power,
+      conns.push({ t: nowS(), name: info.name, fw: info.fw, mv: info.mv, rest: info.rest, count: info.count, saved: info.saved, ignored: info.ignored, power: info.power,
                    pct: info.pct, hrs: info.hrs });
       if (conns.length > 1000) conns = conns.slice(-1000);
       saveSoon('connections');
@@ -2083,6 +2163,15 @@ function onLine(line) {
       render();
       break;
     case 'CFG': setTiming(+f[1], +f[2]); log(`timing on earring: long ≥ ${f[1]} ms, pause ≤ ${f[2]} ms`); break;
+    case 'PWR':   // fw ≥ 3.0
+      pwr3 = { usb: f[1] === '1', vbat: +f[2], vdd: +f[3], chg: f[4] === '-' ? null : f[4] === '1', usbAgo: f[5] === '-' ? null : +f[5],
+               boots: +f[6], reset: parseInt(f[7], 16) || 0, up: +f[8], wakes: +f[9], cap: +f[10] || 85, t: nowS() };
+      render();
+      break;
+    case 'VH':    // fw ≥ 3.0: BAT+ every hour, oldest first, negative = on USB
+      vh = { period: +f[1] || 3600, age: +f[2] || 0, v: f.slice(3).filter((x) => x !== '').map(Number), t: nowS() };
+      render();
+      break;
     case 'PW':
       power = { since: +f[1], adv: +f[2], conn: +f[3], red: +f[4], blue: +f[5], green: +f[6], awake: +f[7],
                 wakes: +f[8], writes: +f[9], gestures: +f[10], boots: +f[11], reset: parseInt(f[12], 16) || 0,
