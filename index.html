@@ -6,7 +6,7 @@
 <!-- Privacy guarantee anyone can check: connect-src 'none' blocks every network request this page could make,
      so press data cannot leave it except as files the wearer saves. The script hash is updated by
      tools/csp_hash.py after every edit of the script (otherwise the browser refuses to run it). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9ou/3+A/BAa/SV2UAgYHocMxiODEjNDID1UYdx5bdlI='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hq9P9lpwQ1s+h2PKaVRfleDlMoKsHdrpE+8ok9cXHSU='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0a0a0a">
 <title>EARLOG</title>
@@ -27,6 +27,7 @@
   h1 { margin:0; font-size:15px; letter-spacing:.22em; font-weight:600; }
   h2 { margin:0; padding:16px 16px 4px; font-size:11px; letter-spacing:.16em; color:var(--dim); font-weight:400; }
   #state { color:var(--dim); margin-top:6px; font-size:12px; }
+  #state.hint { color:var(--hot); }
   #state.on { color:var(--turq); }   /* the earring's LED is turquoise while connected */
   .turq { color:var(--turq) !important; }
   button { background:none; color:var(--fg); border:1px solid #444; padding:10px 13px; font:inherit; letter-spacing:.08em; cursor:pointer; }
@@ -90,51 +91,6 @@
   .first { padding:22px 16px; color:var(--dim); font-size:12px; line-height:1.6; }
   .empty { padding:10px 16px; color:var(--dim); font-size:12px; }
   .more { margin:12px 16px 4px; }
-
-  /* game: the stage of the day, on top of home */
-  #game .gm { padding:14px 16px 12px; border-bottom:1px solid var(--line); }
-  .gm-k { display:flex; justify-content:space-between; gap:10px; font-size:10px; letter-spacing:.14em; color:var(--dim); }
-  .gm-t { font-size:18px; letter-spacing:.12em; margin-top:6px; }
-  .gm-s { color:var(--dim); font-size:11px; margin-top:2px; }
-  .gm-p { display:flex; gap:3px; margin-top:10px; }
-  .gm-p i { flex:1; height:3px; background:var(--track); }
-  .gm-p i.done { background:#5a5a5a; }
-  .gm-p i.cur { background:var(--fg); }
-  .gm-b { display:flex; gap:6px; margin-top:12px; flex-wrap:wrap; }
-  .gm-b button { padding:7px 10px; font-size:11px; }
-  .gm-b button[aria-expanded="true"] { border-color:var(--fg); background:#151515; }
-  .gm-r { margin:12px -16px -12px; border-top:1px solid var(--line); }
-  .gr { padding:10px 0 8px; border-bottom:1px solid var(--line); }
-  .gr:last-child { border-bottom:none; }
-  .gr-h { display:flex; justify-content:space-between; gap:10px; padding:0 16px 2px; font-size:11px; letter-spacing:.08em; color:var(--dim); }
-  .gr.now .gr-h { color:var(--fg); }
-  .gr .mix div { grid-template-columns:44px 1fr auto; }
-  .gr-f { padding:4px 16px 0; color:var(--dim); font-size:11px; }
-  .gm-inv { display:flex; justify-content:space-between; gap:10px; width:100%; border:none; border-bottom:1px solid var(--line); padding:12px 16px;
-            font-size:11px; color:var(--dim); text-align:left; letter-spacing:.08em; }
-  /* ⋯ → GAME: programs to change and start */
-  .gb-run { display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:12px; color:var(--dim); }
-  .gb-run b { color:var(--fg); font-weight:400; }
-  .gb-run button { flex:none; }
-  #gameBox .gb-tabs { padding:0; }
-  .gb-tabs button { font-size:11px; padding:8px 10px; color:var(--dim); border-color:#2c2c2c; }
-  .gb-tabs button[aria-pressed="true"] { border-color:var(--fg); color:var(--fg); background:#151515; }
-  .gb-meta { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:flex-end; color:var(--dim); font-size:11px; }
-  #gameBox .gb-meta label { display:flex; flex-direction:column; gap:4px; letter-spacing:.12em; font-size:10px; }
-  #gameBox .gb-meta .gb-loop { flex-direction:row; align-items:center; gap:6px; letter-spacing:normal; font-size:12px; }
-  .gb-meta input[type=checkbox] { width:auto; }
-  .gs { border-top:1px solid var(--line); padding-top:10px; display:flex; flex-direction:column; gap:5px; }
-  .gs-h { display:flex; gap:6px; align-items:center; }
-  .gs-h b { width:22px; flex:none; font-weight:400; color:var(--dim); }
-  .gs-h .gs-title { flex:1; min-width:0; }
-  .gs-h .gs-days { width:64px; flex:none; }
-  .gs-h span { color:var(--dim); font-size:11px; }
-  .gs-h button { padding:8px 10px; flex:none; }
-  #gameBox .gs-n { display:grid; grid-template-columns:34px 1fr; align-items:center; gap:6px; }
-  #gameBox .gs-n span { letter-spacing:.06em; font-size:12px; white-space:nowrap; color:var(--fg); }
-  .gs-n input { padding:7px 9px; }
-  .gs-note { color:var(--dim); font-size:11px; padding-left:40px; }
-  .gb-past div { padding:2px 0; }
 
   /* period: 7 days by default, or any from–to */
   .period { display:flex; gap:6px; padding:10px 16px; border-bottom:1px solid var(--line); }
@@ -259,9 +215,7 @@
 <!-- ── HOME: the total, then each gesture. A tap opens when it was pressed. ── -->
 <main id="main">
   <button id="strip" aria-label="earring status — opens EARRING"></button>
-  <div id="game"></div>
   <div class="period" id="period" role="group" aria-label="period">
-    <button data-p="stage" aria-pressed="false" hidden>STAGE</button>
     <button data-p="7" aria-pressed="true">7 DAYS</button>
     <button data-p="30" aria-pressed="false">30 DAYS</button>
     <button data-p="all" aria-pressed="false">ALL</button>
@@ -276,20 +230,16 @@
 
 <!-- ── MORE: everything else, one section open at a time ── -->
 <section id="more" hidden aria-label="settings and information">
-  <details data-s="game">
-    <summary>GAME<small id="sumGame"></small></summary>
-    <div class="reset" id="gameBox"></div>
-  </details>
   <details data-s="earring">
     <summary>EARRING<small id="sumEarring"></small></summary>
     <div class="tiles t4" id="device"></div>
     <div class="meta" id="devline">no earring connected yet</div>
     <div class="bar"><button id="all" disabled>FETCH ALL AGAIN</button></div>
-    <h2>BATTERY — read at each connection</h2>
-    <div class="chart" id="batt"></div>
-    <h2 id="powerH">POWER — where the charge went</h2>
-    <div class="pw" id="power"><div class="sum">firmware 2.0 or later keeps this record; connect to read it</div></div>
-    <div class="bar"><button id="powerNew" disabled>NEW RECORD</button></div>
+    <h2 id="battH" hidden>BATTERY — read at each connection</h2>
+    <div class="chart" id="batt" hidden></div>
+    <h2 id="powerH">THE CELL</h2>
+    <div class="pw" id="power"><div class="sum">connect to check the cell</div></div>
+    <div class="bar"><button id="powerNew" disabled hidden>NEW RECORD</button></div>
     <h2>PAIRING CODE</h2>
     <div class="reset" id="codeBox">
       <span class="rnote" id="codeState">connect to see whether the earring still has 161666</span>
@@ -298,10 +248,9 @@
         <input id="code2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="once more" aria-label="the new code once more">
         <button id="codeSet" disabled>SET CODE</button>
       </div>
-      <span class="rnote">The earring asks for its code only when a phone pairs: the first time, and for a new phone
-        (click, then hold the earring's button 15 s — three long red blinks). Every earring starts with 161666. Set your own and
-        write it down: nobody can look it up, this page neither. Forgot it: click, then hold 30 s — five long red
-        blinks, the code is 161666 again.</span>
+      <span class="rnote">Asked only when a phone pairs. Write it down: nobody can look it up.<br>
+        New phone: click, then hold the button 15 s — red ×3, long.<br>
+        Code forgotten: click, then hold 30 s — red ×5, long: the code is 161666 again.</span>
     </div>
   </details>
   <details data-s="save">
@@ -315,10 +264,6 @@
       <div class="rrow">
         <button id="export" disabled>EXPORT CSV</button>
         <span class="rnote">One row per gesture, readable in Numbers or Excel. Plain text — treat it like a diary.</span>
-      </div>
-      <div class="rrow">
-        <button id="raw" disabled>RAW CSV</button>
-        <span class="rnote">Every stored record as the earring sent it.</span>
       </div>
       <div class="rrow">
         <button id="restore" disabled>RESTORE BACKUP</button>
@@ -359,11 +304,6 @@
       </div>
       <span class="rnote">From this phone. They stay removed here, also after FETCH ALL AGAIN and in backups.
         The earring keeps its copy until RESET EVERYTHING.</span>
-      <div class="rrow">
-        <button id="clearPhone">CLEAR PHONE DATA</button>
-        <span class="rnote">Deletes the events and battery history stored in this browser, and the list of removed gestures.
-          The earring keeps its own copy: FETCH ALL AGAIN brings back whatever is still on it.</span>
-      </div>
       <div class="rrow">
         <button id="resetAll" disabled>RESET EVERYTHING</button>
         <span class="rnote">Erases every gesture stored on the earring and clears this phone. Connect first. Cannot be undone —
@@ -466,274 +406,8 @@ const SEQ = ['#262626', '#3a3a3a', '#545454', '#727272', '#9a9a9a', '#cfcfcf']; 
 // Default meanings, AUSGANG studio's. Every wearer can rename them in the app (tap a gesture); an empty field means the default.
 const DEFAULT_NAMES = { C: 'Test pls ignore', CC: 'Beauty noticed', L: 'Happy and content', CL: 'Fuck this shit', LC: 'Said yes, meant no' };
 const gName = (s) => meanings[s.sym] || DEFAULT_NAMES[s.code] || s.name;
+const nameFor = (code) => gName(BY_CODE[code]);
 
-// ── GAME: what a gesture means changes by stage — each week (PRACTICE), each day (LOOK UP), or as you set it (YOUR OWN).
-// The earring logs as always and knows nothing of this. The page gives every press the name of the stage it fell in,
-// so old weeks keep their names. Programs and games are kept with the log, encrypted. Nothing goes online.
-const N5 = (C, CC, L, CL, LC) => ({ C, CC, L, CL, LC });
-const GAME_DEFAULTS = {
-  practice: { title: 'PRACTICE', loop: false, stages: [
-    { title: 'BODY', days: 7, note: 'easiest to catch. Notice, let go, press —',
-      names: N5('Jaw clenched', 'Shoulders up', 'Unclenched', 'Holding my breath', 'Heart pounding') },
-    { title: 'WANDERING', days: 7, note: 'more presses = more noticing, not more wandering',
-      names: N5('Planning, again', 'Replaying a conversation', 'Back in the room', 'Arguing in my head', 'Rehearsing the worst') },
-    { title: 'FEELINGS', days: 7, note: 'the exact word, not “bad”',
-      names: N5('Irritated by someone', 'Envious of someone', 'Content, nothing missing', 'Ashamed of myself', 'Dreading something') },
-    { title: 'THINKING', days: 7, note: 'thoughts, not facts',
-      names: N5('Guessed what they think', 'Told myself “should”', 'Caught it, dropped it', 'Called myself an idiot', 'Thought “always” or “never”') },
-    { title: 'URGES', days: 7, note: 'press the urge before you act. — = it passed',
-      names: N5('Phone grab, no reason', 'Wanted to buy something', 'Urge passed, didn’t act', 'Wanted to interrupt', 'Did it anyway') },
-    { title: 'UNSAID', days: 7, note: 'calls and messages count',
-      names: N5('Sorry for nothing', 'Laughed, wasn’t funny', 'Said what I think', 'Kept quiet to keep peace', 'Said yes, meant no') },
-    { title: 'LISTENING', days: 7, note: 'calls and messages count',
-      names: N5('Half-listened', 'Planned my reply', 'Really listened', 'Scrolled while talking', 'Missed someone’s bid') },
-    { title: 'YOURS', days: 7, note: 'the five that came up most. Empty = your own names', names: {} },
-  ] },
-  lookup: { title: 'LOOK UP', loop: true, stages: [
-    { title: 'LIGHT', days: 1, note: 'lamps count',
-      names: N5('A patch of light', 'A shadow I liked', 'Stood in the light', 'A reflection', 'The sky changed colour') },
-    { title: 'SOUND', days: 1, note: 'radio voices count',
-      names: N5('A voice, not mine', 'A bird', 'Stopped just to listen', 'A sound I can’t name', 'Real quiet') },
-    { title: 'HANDS', days: 1, note: 'labels, notes, receipts count',
-      names: N5('Something handmade', 'Someone’s handwriting', 'Felt a texture, slowly', 'Something mended', 'A trace of someone') },
-    { title: 'BODY', days: 1, note: '',
-      names: N5('Noticed my feet', 'Felt the temperature', 'Three slow breaths', 'Smelled something good', 'Felt my heartbeat') },
-    { title: 'PEOPLE', days: 1, note: 'distance counts: a window, a wall, a message',
-      names: N5('A sign of a neighbour', 'Someone came to mind', 'Messaged someone first', 'Remembered a voice', 'Someone passed by') },
-    { title: 'OUTSIDE', days: 1, note: 'from a window is enough',
-      names: N5('Something moving outside', 'A lit window, not mine', 'Watched the sky, 1 min', 'An animal, any size', 'Weather on my skin') },
-    { title: 'HOME', days: 1, note: 'wherever you sleep',
-      names: N5('A sound my home makes', 'A smell I know', 'Fixed one small thing', 'Found a forgotten thing', 'Something older than me') },
-  ] },
-  own: { title: 'YOUR OWN', loop: false, stages: [{ title: 'FIRST FIVE', days: 7, note: '', names: {} }] },
-};
-const GAME_IDS = ['practice', 'lookup', 'own'];
-const GCODES = ['C', 'CC', 'L', 'CL', 'LC'];
-const clone = (o) => JSON.parse(JSON.stringify(o));
-const rid = () => [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, '0')).join('');
-let game = { progs: {}, runs: [] };
-function normGame(x) {
-  const g = { progs: {}, runs: [] };
-  if (!x || typeof x !== 'object') return g;
-  if (x.progs && typeof x.progs === 'object') for (const id of GAME_IDS) if (x.progs[id] && Array.isArray(x.progs[id].stages)) g.progs[id] = x.progs[id];
-  if (Array.isArray(x.runs)) g.runs = x.runs.filter((r) => r && /^\d{4}-\d\d-\d\d$/.test(r.start) && Array.isArray(r.stages));
-  return g;
-}
-const prog = (id) => game.progs[id] || clone(GAME_DEFAULTS[id]);
-function editProg(id) { if (!game.progs[id]) game.progs[id] = clone(GAME_DEFAULTS[id]); return game.progs[id]; }
-// local midnight (Europe/Bratislava) of a day key, as epoch seconds
-function kStartS(k) { let t = kNum(k) * 86400 - 4 * 3600; while (P(t).key < k) t += 3600; return t; }
-const runDays = (r) => r.stages.reduce((s, x) => s + Math.max(0, x.days | 0), 0);
-// which stage of a game a day falls in: {run, i, cycle, stage, from, to, day}
-function stageOf(r, k) {
-  let d = kDiff(r.start, k);
-  const total = runDays(r);
-  if (d < 0 || !total) return null;
-  let cycle = 0;
-  if (d >= total) { if (!r.loop) return null; cycle = Math.floor(d / total); d %= total; }
-  let acc = 0;
-  for (let i = 0; i < r.stages.length; i++) {
-    const s = r.stages[i], n = Math.max(0, s.days | 0);
-    if (d < acc + n) { const from = kAdd(r.start, cycle * total + acc); return { run: r, i, cycle, stage: s, from, to: kAdd(from, n - 1), day: d - acc + 1 }; }
-    acc += n;
-  }
-  return null;
-}
-function gameAt(t) {
-  if (!t || !game.runs.length) return null;
-  const k = P(t).key;
-  for (let i = game.runs.length - 1; i >= 0; i--) {   // the newest game wins
-    const r = game.runs[i];
-    if (k < r.start || (r.stop && t >= r.stop)) continue;
-    const s = stageOf(r, k);
-    if (s) return s;
-  }
-  return null;
-}
-const gameNow = () => gameAt(nowS());
-// The name of a gesture at a moment: the stage's name if a game ran then, otherwise the wearer's own (or ours).
-function nameFor(code, t) {
-  const g = t ? gameAt(t) : null;
-  return (g && g.stage.names && g.stage.names[code]) || gName(BY_CODE[code]);
-}
-const stagesOf = (p) => p.stages.map((s, i) => Object.assign(clone(s), { n: i + 1 })).filter((s) => (s.days | 0) > 0);
-// Change a running game from day `from` on. Earlier stages keep what they were, so old presses keep their names.
-function reshape(g, from, stages, o = {}) {
-  const r = g.run;
-  if (r.start === from && g.cycle === 0 && g.i === 0) Object.assign(r, o, { stages });
-  else {
-    const cut = kStartS(from);
-    r.stop = r.stop ? Math.min(r.stop, cut) : cut;
-    if (r.stop <= kStartS(r.start)) game.runs.splice(game.runs.indexOf(r), 1);   // nothing left of it
-    game.runs.push(Object.assign({ id: rid(), gid: r.gid, prog: r.prog, title: r.title, loop: r.loop, count: r.count, start: from, stop: null }, o, { stages }));
-  }
-  saveSoon('game');
-}
-function startGame(id) {
-  const p = prog(id), stages = stagesOf(p);
-  if (!stages.length) { hint('give a stage at least 1 day first'); return false; }
-  const cur = gameNow();
-  if (cur) cur.run.stop = nowS();
-  game.runs.push({ id: rid(), gid: rid(), prog: id, title: p.title || id.toUpperCase(), loop: !!p.loop, count: p.stages.length,
-                   start: P(nowS()).key, stop: null, stages });
-  period.p = 'stage';
-  store.set('earlog-period', period);
-  saveSoon('game');
-  log(`game: ${p.title} started — ${stages.length} ${stages.length === 1 ? 'stage' : 'stages'}${p.loop ? ', repeating' : ''}`);
-  return true;
-}
-function stopGame() {
-  const g = gameNow();
-  if (!g) return;
-  g.run.stop = nowS();
-  saveSoon('game');
-  log(`game: ${g.run.title} stopped — gestures have your own names again`);
-}
-function stayLonger() {
-  const g = gameNow();
-  if (!g || g.run.loop) return;
-  const add = (g.stage.days | 0) >= 7 ? 7 : 1;
-  const rest = g.run.stages.slice(g.i).map(clone);
-  rest[0].days = (rest[0].days | 0) + add;
-  reshape(g, g.from, rest);
-  hint(`${g.stage.title}: ${add} ${add === 1 ? 'day' : 'days'} more`);
-}
-function nextStage() {
-  const g = gameNow();
-  if (!g || g.run.loop) return;
-  const rest = g.run.stages.slice(g.i + 1).map(clone);
-  if (!rest.length) { g.run.stop = nowS(); saveSoon('game'); log(`game: ${g.run.title} finished`); return; }
-  reshape(g, P(nowS()).key, rest);
-  hint(`from today: ${rest[0].title}`);
-}
-// The program was edited: a game running it follows from the stage it is in now.
-function applyProg(id) {
-  const g = gameNow();
-  if (!g || g.run.prog !== id) return;
-  const p = prog(id), st = stagesOf(p);
-  let i = st.findIndex((s) => s.n >= g.stage.n);
-  if (i < 0) { if (!p.loop || !st.length) { g.run.stop = nowS(); saveSoon('game'); return; } i = 0; }
-  reshape(g, g.from, st.slice(i).concat(p.loop ? st.slice(0, i) : []), { title: p.title || g.run.title, loop: !!p.loop, count: p.stages.length });
-}
-function setStageName(code, v) {   // tap a gesture during a game: renames it for this stage
-  const g = gameNow();
-  if (!g) return;
-  const s = editProg(g.run.prog).stages[g.stage.n - 1];
-  if (!s) return;
-  s.names = s.names || {};
-  if (v.trim()) s.names[code] = v; else delete s.names[code];
-  applyProg(g.run.prog);
-  saveSoon('game');
-}
-function lastEnd(r) {   // last day a game counted, or null if it runs on
-  if (r.stop) return P(r.stop - 1).key;
-  return r.loop ? null : kAdd(r.start, runDays(r) - 1);
-}
-// Every stage a game went through, with the count of each name: newest first.
-function gameResults(gid, all) {
-  const runs = game.runs.filter((r) => r.gid === gid);
-  if (!runs.length) return [];
-  const today = P(nowS()).key, inst = new Map();
-  let a = runs.reduce((m, r) => (r.start < m ? r.start : m), runs[0].start);
-  for (let k = a, guard = 0; k <= today && guard < 800; k = kAdd(k, 1), guard++) {
-    const g = gameAt(kStartS(k) + 43200);
-    if (!g || g.run.gid !== gid) continue;
-    if (!inst.has(g.from)) inst.set(g.from, { g, counts: {}, total: 0 });
-  }
-  for (const e of all) {
-    if (!e.t || e.code === 'O') continue;
-    const g = gameAt(e.t);
-    if (!g || g.run.gid !== gid) continue;
-    let x = inst.get(g.from);
-    if (!x) { x = { g, counts: {}, total: 0 }; inst.set(g.from, x); }
-    x.counts[e.code] = (x.counts[e.code] || 0) + 1;
-    x.total++;
-  }
-  return [...inst.values()].sort((x, y) => (x.g.from < y.g.from ? 1 : -1));
-}
-let gameResOpen = false, gameArm = null, gameArmT = null;
-function gameArmBtn(what) {
-  gameArm = what;
-  clearTimeout(gameArmT);
-  gameArmT = setTimeout(() => { gameArm = null; render(); if (!$('more').hidden) renderGameBox(); }, 4000);
-}
-function resultsHtml(gid, all) {
-  const res = gameResults(gid, all);
-  if (!res.length) return '<div class="empty">no stage yet</div>';
-  return res.slice(0, 28).map(({ g, counts, total }) => {
-    const s = g.stage, cur = g.to >= P(nowS()).key && gameNow() && gameNow().run.gid === gid && gameNow().from === g.from;
-    const when = g.from === g.to ? `${WDN[kWd(g.from)]} ${kShort(g.from)}.` : `${kShort(g.from)}.–${kShort(g.to)}.`;
-    const rows = GCODES.map((c) => `<div><span class="sym">${esc(BY_CODE[c].sym)}</span><span class="m">${esc((s.names && s.names[c]) || gName(BY_CODE[c]))}</span><span>${counts[c] || 0}</span></div>`).join('');
-    const back = counts.L || 0;
-    return `<div class="gr${cur ? ' now' : ''}"><div class="gr-h"><span>${s.n || ''} · ${esc(s.title || '')}${cur ? ' · NOW' : ''}</span><span>${when}</span></div>` +
-      `<div class="mix">${rows}</div><div class="gr-f">${total ? `— ${back} of ${total} · ${Math.round((back / total) * 100)} %` : 'nothing pressed'}</div></div>`;
-  }).join('') + (res.length > 28 ? `<div class="g-line">${res.length - 28} older stages not shown</div>` : '');
-}
-function renderGame(all) {
-  const el = $('game');
-  const g = gameNow(), today = P(nowS()).key;
-  if (!KEY) { el.innerHTML = ''; return; }
-  if (!g) {
-    const last = game.runs.length ? game.runs[game.runs.length - 1] : null;
-    const end = last && lastEnd(last);
-    if (end && kDiff(end, today) <= 14) {
-      el.innerHTML = `<div class="gm"><div class="gm-k"><span>${esc(last.title)}</span><span>ENDED ${esc(kDate(end))}</span></div>` +
-        `<div class="gm-s">gestures have your own names again</div><div class="gm-b"><button data-gm="res" aria-expanded="${gameResOpen}">RESULTS</button>` +
-        `<button data-gm="more">NEW GAME</button></div>${gameResOpen ? `<div class="gm-r">${resultsHtml(last.gid, all)}</div>` : ''}</div>`;
-    } else {
-      el.innerHTML = game.runs.length ? '' : '<button class="gm-inv" data-gm="more">GAME — let the names change each day or week<span>›</span></button>';
-    }
-    return;
-  }
-  const r = g.run, s = g.stage, n = r.count || r.stages.length;
-  const pos = r.loop ? `DAY ${s.n} OF ${n}${g.cycle ? ` · ROUND ${g.cycle + 1}` : ''}` : `STAGE ${s.n} OF ${n}`;
-  const left = s.days > 1 ? `day ${g.day} of ${s.days} · until ${WDN[kWd(g.to)]} ${kDate(g.to)}` : 'today';
-  let seg = '';
-  for (let i = 1; i <= n; i++) seg += `<i class="${i < s.n ? 'done' : i === s.n ? 'cur' : ''}"></i>`;
-  const btn = (k, idle, armed) => `<button data-gm="${k}"${gameArm === k ? ' class="arm"' : ''}>${gameArm === k ? armed : idle}</button>`;
-  el.innerHTML = `<div class="gm"><div class="gm-k"><span>${esc(r.title)}</span><span>${pos}</span></div>` +
-    `<div class="gm-t">${esc(s.title || '')}</div><div class="gm-s">${esc(left)}${s.note ? ' · ' + esc(s.note) : ''}</div>` +
-    `<div class="gm-p">${seg}</div><div class="gm-b">` +
-    (r.loop ? '' : btn('stay', `+${s.days >= 7 ? 7 : 1} ${s.days >= 7 ? 'DAYS' : 'DAY'}`, 'TAP AGAIN — STAY') + btn('next', 'NEXT STAGE', 'TAP AGAIN — NEXT FROM TODAY')) +
-    `<button data-gm="res" aria-expanded="${gameResOpen}">RESULTS</button></div>` +
-    (gameResOpen ? `<div class="gm-r">${resultsHtml(r.gid, all)}</div>` : '') + '</div>';
-}
-// ⋯ → GAME: pick a program, change anything in it, start it.
-let gameEdit = 'practice';
-function renderGameBox() {
-  const box = $('gameBox');
-  if (!box || (document.activeElement && box.contains(document.activeElement) && document.activeElement.tagName === 'INPUT')) return;
-  const g = gameNow(), p = prog(gameEdit), edited = !!game.progs[gameEdit];
-  const total = p.stages.reduce((a, s) => a + Math.max(0, s.days | 0), 0);
-  const running = g ? `<div class="gb-run"><span>PLAYING <b>${esc(g.run.title)}</b> · ${esc(g.stage.title || '')}, ${g.run.loop ? 'day' : 'stage'} ${g.stage.n} of ${g.run.count || g.run.stages.length}</span>` +
-    `<button data-gb="stop"${gameArm === 'stop' ? ' class="arm"' : ''}>${gameArm === 'stop' ? 'TAP AGAIN — STOP' : 'STOP'}</button></div>` : '';
-  const tabs = GAME_IDS.map((id) => `<button data-gb="tab" data-id="${id}" aria-pressed="${id === gameEdit}">${esc(prog(id).title || id)}</button>`).join('');
-  const stages = p.stages.map((s, i) => `<div class="gs" data-i="${i}"><div class="gs-h"><b>${i + 1}</b>` +
-    `<input class="gs-title" value="${esc(s.title || '')}" maxlength="24" placeholder="stage name" aria-label="stage ${i + 1} name">` +
-    `<input class="gs-days" type="number" min="0" max="365" inputmode="numeric" value="${s.days | 0}" aria-label="days"><span>d</span>` +
-    `<button data-gb="del" data-i="${i}" aria-label="remove stage ${i + 1}">✕</button></div>` +
-    GCODES.map((c) => `<label class="gs-n"><span>${esc(BY_CODE[c].sym)}</span><input data-code="${c}" value="${esc((s.names && s.names[c]) || '')}" maxlength="60" placeholder="${esc(gName(BY_CODE[c]))}"></label>`).join('') +
-    (s.note ? `<div class="gs-note">${esc(s.note)}</div>` : '') + '</div>').join('');
-  const startLbl = g && g.run.prog === gameEdit ? 'START AGAIN FROM 1' : `START ${(p.title || '').toUpperCase()}`;
-  const past = [...new Map(game.runs.map((r) => [r.gid, r])).values()].filter((r) => !(g && g.run.gid === r.gid)).slice(-6).reverse()
-    .map((r) => { const rs = game.runs.filter((x) => x.gid === r.gid); const a = rs.reduce((m, x) => (x.start < m ? x.start : m), rs[0].start); const e = lastEnd(r);
-      return `<div>${esc(r.title)} · ${kDate(a)} – ${e ? kDate(e) : 'now'}</div>`; }).join('');
-  box.innerHTML = '<div class="priv">The earring logs as always. During a game the page gives each gesture the name of the day or week it was pressed in — old ' +
-    'stages keep their names. Change anything below; an empty name means your own name for that gesture. Everything stays on this phone, encrypted.</div>' +
-    running + `<div class="bar gb-tabs">${tabs}</div>` +
-    `<div class="gb-meta"><label>NAME<input class="gp-title" value="${esc(p.title || '')}" maxlength="20"></label>` +
-    `<label class="gb-loop"><input type="checkbox" class="gp-loop"${p.loop ? ' checked' : ''}> start over when done</label>` +
-    `<span class="gb-sum">${p.stages.length} ${p.stages.length === 1 ? 'stage' : 'stages'} · ${total} days${p.loop ? ', repeating' : ''}</span></div>` +
-    stages +
-    `<div class="bar"><button data-gb="add">ADD STAGE</button>` +
-    `<button data-gb="start" class="hot${gameArm === 'start' ? ' arm' : ''}">${gameArm === 'start' ? 'TAP AGAIN — END THE GAME NOW, START' : esc(startLbl)}</button>` +
-    (edited ? `<button data-gb="reset"${gameArm === 'reset' ? ' class="arm"' : ''}>${gameArm === 'reset' ? 'TAP AGAIN — RESET' : 'RESET TO OURS'}</button>` : '') + '</div>' +
-    (past ? `<h3 class="g-h">PLAYED</h3><div class="priv gb-past">${past}</div>` : '');
-}
-function gameSummary() {
-  const g = gameNow();
-  return g ? `${g.run.title} · ${g.stage.title || ''}` : 'off';
-}
 
 // ── preferences (nothing personal: timing, view, which log is open) ──
 const store = {
@@ -849,7 +523,7 @@ function openLog(id) {
 // Writes run one after another; a burst of presses becomes one write per record.
 let writeChain = Promise.resolve(), flushT = null;
 const dirty = new Set();
-function saveSoon(what) {   // 'presses' | 'connections' | 'meanings' | 'hidden' | 'env' | 'game'
+function saveSoon(what) {   // 'presses' | 'connections' | 'meanings' | 'hidden' | 'env'
   if (!KEY) return;
   dirty.add(what);
   clearTimeout(flushT);
@@ -867,7 +541,6 @@ function flush() {
     if (todo.has('presses') && id) { await map.ready; if (!map.broken) await vault.set('presses-' + id, [...map.values()]); }
     if (todo.has('connections')) await vault.set('connections', conns);
     if (todo.has('meanings')) await vault.set('meanings', meanings);
-    if (todo.has('game')) await vault.set('game', game);
     if (todo.has('hidden')) await vault.set('hidden', hidden);
     for (const [m, rows] of months) await vault.set('env-' + m, rows);
   }).catch((e) => log('could not save on this phone: ' + e.message));
@@ -914,14 +587,6 @@ async function mergeIn(b) {   // returns presses added; sensor records added in 
     for (const [k, v] of Object.entries(b.meanings)) if (v && !have[k]) { have[k] = v; changed = true; }
     if (changed) await vault.set('meanings', have);
   }
-  if (b.game && typeof b.game === 'object') {   // programs and games: adds what is missing here
-    const have = normGame(await vault.get('game', null)), inc = normGame(b.game);
-    let changed = false;
-    for (const id of GAME_IDS) if (inc.progs[id] && !have.progs[id]) { have.progs[id] = inc.progs[id]; changed = true; }
-    const ids = new Set(have.runs.map((r) => r.id));
-    for (const r of inc.runs) if (!ids.has(r.id)) { have.runs.push(r); changed = true; }
-    if (changed) { have.runs.sort((x, y) => (x.start < y.start ? -1 : x.start > y.start ? 1 : 0)); await vault.set('game', have); }
-  }
   if (Array.isArray(b.env) && b.env.length) {
     const byM = new Map();
     for (const r of b.env) {
@@ -943,7 +608,6 @@ async function mergeIn(b) {   // returns presses added; sensor records added in 
 }
 async function reloadFromVault() {
   meanings = await vault.get('meanings', {});
-  game = normGame(await vault.get('game', null));
   hidden = await vault.get('hidden', {});
   hidSet = new Set(hidden[logId] || []);
   conns = await vault.get('connections', []);
@@ -1168,7 +832,6 @@ async function lockNow() {
   presses = emptyMap();
   conns = [];
   meanings = {};
-  game = { progs: {}, runs: [] };
   env = new Map();
   envMonths = new Map();
   info = null;
@@ -1188,7 +851,6 @@ async function forgetEverything() {
   presses = emptyMap();
   conns = [];
   meanings = {};
-  game = { progs: {}, runs: [] };
   hidden = {};
   hidSet = new Set();
   env = new Map();
@@ -1419,7 +1081,7 @@ function stackChart(chartId, el, cols, series, opt = {}) {
     if (i === maxI && opt.labelMax !== false) g += T(x + bw / 2, base - h - 4, totals[i], 'middle', 'v');
     g += `<rect data-c="${chartId}" data-i="${i}" x="${padL + i * band}" y="${padT}" width="${band}" height="${plotH + padB}" fill="transparent"/>`;
     out += `<g class="col">${g}</g>`;
-    tips.push({ title: c.label, rows: [{ v: totals[i], label: 'total' }].concat(segs.map((s) => ({ v: c.counts[s.code], label: `${s.sym}  ${nameFor(s.code, nowS())}` }))) });
+    tips.push({ title: c.label, rows: [{ v: totals[i], label: 'total' }].concat(segs.map((s) => ({ v: c.counts[s.code], label: `${s.sym}  ${nameFor(s.code)}` }))) });
   });
   out += `<line x1="${padL}" x2="${width - padR}" y1="${base}" y2="${base}" stroke="var(--axis)"/>`;
   (opt.ticks || []).forEach(([i, s]) => { out += T(padL + (i + 0.5) * band, base + 14, s, 'middle'); });
@@ -1455,15 +1117,13 @@ function renderStrip() {
 function render() {
   const all = buildEvents();
   renderStrip();
-  renderGame(all);
-  if ($('more') && !$('more').hidden) { renderPower(); if (!$('gameBox').childElementCount) renderGameBox(); }
+  if ($('more') && !$('more').hidden) renderPower();
   renderPeriod();
   renderHome(all);
   renderDevice(all);
-  if (!$('more').hidden) renderBattery();   // a chart needs its width: drawn when MORE is open
+  if (!$('more').hidden && oldFw()) renderBattery();   // a chart needs its width: drawn when MORE is open
   const has = presses.size > 0;
   $('export').disabled = !has;
-  $('raw').disabled = !has;
   $('backup').disabled = !KEY;
   $('restore').disabled = !KEY;
   $('lockBtn').disabled = !KEY;
@@ -1471,7 +1131,6 @@ function render() {
   // MORE, closed: the two things worth knowing without opening anything
   const d = batteryNow();
   $('sumEarring').textContent = d && d.mv ? `battery ${batteryText(d)}` : '';
-  $('sumGame').textContent = KEY ? gameSummary() : '';
   $('sumEarring').className = batteryCls(d);
   const lb = store.get('earlog-last-backup', null);
   $('sumSave').textContent = !KEY ? 'backup and export' : lb ? `last backup ${ago(lb)}` : 'no backup yet';
@@ -1489,7 +1148,6 @@ function range(all) {
   if (period.p === '30') a = kAdd(today, -29);
   else if (period.p === 'all') a = all.reduce((m, e) => (e.t && P(e.t).key < m ? P(e.t).key : m), today);
   else if (period.p === 'custom' && period.from && period.to) { a = period.from; b = period.to; if (a > b) [a, b] = [b, a]; }
-  else if (period.p === 'stage' && gameNow()) a = gameNow().from;
   else a = kAdd(today, -6);
   const days = kNum(b) - kNum(a) + 1;
   return { a, b, days, all: period.p === 'all', today };
@@ -1497,16 +1155,13 @@ function range(all) {
 const inR = (r, e) => (e.t ? (() => { const k = P(e.t).key; return k >= r.a && k <= r.b; })() : r.all);
 const short = (k) => { const [, m, d] = k.split('-'); return `${d}.${m}.`; };
 function rangeLabel(r) {
-  if (period.p === 'stage') { const g = gameNow(); if (g) return `stage · ${g.stage.title || g.stage.n}`; }
-  if (period.p === '7' || period.p === 'stage') return 'last 7 days';
+  if (period.p === '7') return 'last 7 days';
   if (period.p === '30') return 'last 30 days';
   if (period.p === 'all') return 'everything';
   return r.a === r.b ? kDate(r.a) : `${short(r.a)} – ${kDate(r.b)}`;
 }
 function renderPeriod() {
-  const inGame = !!gameNow();
-  $('period').querySelector('[data-p="stage"]').hidden = !inGame;
-  for (const b of $('period').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.p === period.p || (!inGame && period.p === 'stage' && b.dataset.p === '7')));
+  for (const b of $('period').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.p === period.p));
   const custom = period.p === 'custom';
   $('custom').hidden = !custom;
   if (custom) {
@@ -1567,8 +1222,7 @@ function renderHome(all) {
       (open ? `<div class="g-det">${detail(code, list, pl, inP, r, by)}</div>` : '');
   };
   let html = row('ALL', 'TOTAL', rangeLabel(r), all, true);
-  if (gameNow() && period.p !== 'stage') html += '<div class="g-line">names change with the game · STAGE shows this stage alone · RESULTS counts each name in its own stage</div>';
-  for (const s of series) html += row(s.code, s.sym, s.code === 'O' ? gName(s) : nameFor(s.code, nowS()), by[s.code], false);
+  for (const s of series) html += row(s.code, s.sym, s.code === 'O' ? gName(s) : nameFor(s.code), by[s.code], false);
   const undated = all.length - all.filter((e) => e.t).length;
   if (undated && !r.all) html += `<div class="g-line">${undated} without time yet — counted only in ALL until the earring syncs its clock</div>`;
   if (!all.length) {
@@ -1624,11 +1278,8 @@ function streaks(daySet, a, b) {
 function detail(code, allList, list, inP, r, by) {
   let h = '';
   if (code !== 'ALL' && code !== 'O') {
-    const s = BY_CODE[code], g = gameNow();
-    h += g   // during a game the field names the gesture for this stage only
-      ? `<input class="g-in" data-game="1" data-sym="${esc(s.sym)}" value="${esc((g.stage.names && g.stage.names[code]) || '')}" maxlength="60"` +
-        ` placeholder="${esc(gName(s))}" aria-label="name for ${esc(s.name)} in ${esc(g.stage.title || 'this stage')}">`
-      : `<input class="g-in" data-sym="${esc(s.sym)}" value="${esc(meanings[s.sym] || '')}" maxlength="60"` +
+    const s = BY_CODE[code];
+    h += `<input class="g-in" data-sym="${esc(s.sym)}" value="${esc(meanings[s.sym] || '')}" maxlength="60"` +
         ` placeholder="${esc(DEFAULT_NAMES[code] || s.name + ' — give it a name')}" aria-label="name for ${esc(s.name)}">`;
   }
   if (!allList.length) return h + '<div class="empty">not pressed yet</div>';
@@ -1697,7 +1348,7 @@ function statsBlock(code, allList, list, inP, r, by) {
   if (code === 'ALL' && inP.length) {   // which gestures make up the period
     h += '<h3 class="g-h">MIX</h3><div class="mix">' + SERIES.filter((s) => by[s.code].length).map((s) => {
       const n = by[s.code].filter((e) => inR(r, e)).length;
-      return `<div><span class="sym">${esc(s.sym)}</span><span class="m">${esc(s.code === 'O' ? gName(s) : nameFor(s.code, nowS()))}</span><span>${n}</span><span class="pc">${inP.length ? Math.round((n / inP.length) * 100) : 0} %</span></div>`;
+      return `<div><span class="sym">${esc(s.sym)}</span><span class="m">${esc(s.code === 'O' ? gName(s) : nameFor(s.code))}</span><span>${n}</span><span class="pc">${inP.length ? Math.round((n / inP.length) * 100) : 0} %</span></div>`;
     }).join('') + '</div>';
   }
   if (!dated.length) return h;
@@ -1728,7 +1379,7 @@ function whenList(code, list) {
       for (const e of es) {
         if (rows++ >= openRows) break;
         h += `<div class="t-row${isNew(e) ? ' new' : ''}"><span class="t-time">${e.t ? P(e.t).time : '—'}</span>` +
-          `<span class="sym">${esc(e.sym)}</span><span class="m">${esc(e.code === 'O' ? gName(BY_CODE.O) : nameFor(e.code, e.t))}</span></div>`;
+          `<span class="sym">${esc(e.sym)}</span><span class="m">${esc(e.code === 'O' ? gName(BY_CODE.O) : nameFor(e.code))}</span></div>`;
       }
     } else {                // one gesture: the times side by side
       let w = '';
@@ -1779,11 +1430,10 @@ function renderDevice(all) {
   for (const e of all) q[e.q === 'U' ? 'U' : e.q === 'I' ? 'I' : 'F']++;
   const parts = [];
   if (d) parts.push(`${d.name} · fw ${d.fw} · ${d.power === 'coin' ? 'coin cell' : 'LiPo'}`);
-  if (info && info.long) parts.push(`long ≥ ${settings.long} ms, pause ≤ ${settings.gap} ms`);
   if (info && info.ignored) parts.push(`${info.ignored} unrecognised since power-up`);
   parts.push(`on this phone: ${all.length} events, encrypted`);
   if (KEY) { const lb = store.get('earlog-last-backup', null); parts.push(lb ? `last backup ${ago(lb)}` : 'no backup yet'); }
-  if (all.length) parts.push(`clock: ${q.I} exact · ${q.F} estimated${q.U ? ` · ${q.U} undated (connect once to date them)` : ''}`);
+  if (q.U) parts.push(`${q.U} undated — connect once to date them`);
   $('devline').textContent = parts.join('  ·  ');
 }
 
@@ -1800,6 +1450,9 @@ function pdur(s) {
 const fwMajor = (fw) => { const m = /^(\d+)\.(\d+)-nrf$/.exec(fw || ''); return m ? +m[1] : 0; };
 const fw3 = (fw) => fwMajor(fw) >= 3;
 const fw4 = (fw) => fwMajor(fw) >= 4;
+// The final build (4.x, CR1632) unless an earlier earring was seen: those keep the voltage chart and the old records.
+const fwSeen = () => (info && info.fw) || (conns.length ? conns[conns.length - 1].fw : null);
+const oldFw = () => { const f = fwSeen(); return !!f && !fw4(f); };
 const fwAtLeast = (fw, ma, mi) => { const m = /^(\d+)\.(\d+)-nrf$/.exec(fw || ''); return !!m && (+m[1] > ma || (+m[1] === ma && +m[2] >= mi)); };   // 4.0: the final build — a CR1632 behind a diode on 3V3, nothing else
 const LIPO_V = [4200, 4100, 4000, 3900, 3800, 3700, 3600, 3500, 3400, 3300], LIPO_P = [100, 90, 80, 65, 50, 35, 20, 10, 5, 0];
 function lipoPctF(mv) {   // the earring's curve, unrounded
@@ -1843,23 +1496,22 @@ function cellOf(d) {   // [class, text]
     'backwards, and a lithium coin cell must never be charged.'];
   if (d.vdd > 3350) return ['bad', `3V3 is at ${V(d.vdd)}: more than a CR1632 behind the diode can give (≈ 3.1 V at most). ` +
     'Something else feeds 3V3 — check the wiring.'];
-  if (d.vdd >= 2700) return ['ok', `CR1632 → diode → 3V3: the chip runs at ${V(d.vdd)}. The cell is fine.`];
+  if (d.vdd >= 2700) return ['ok', `${V(d.vdd)} — the cell is fine.`];
   if (d.vdd >= 2400) return ['note', `The chip runs at ${V(d.vdd)}: the cell is past its flat stretch. Have a CR1632 ready.`];
   return ['bad', `The chip runs at ${V(d.vdd)}: the cell is nearly empty (Bluetooth stops below 2.20 V). ` +
     'Change it now — everything up to this session is saved.'];
 }
 function renderPowerCheck() {
-  const el = $('power'), d = pwr3, coin = !!info && fw4(info.fw);
-  $('powerH').textContent = coin ? 'POWER CHECK — the cell' : 'POWER CHECK — wiring and the real drain';
+  const el = $('power'), d = pwr3, coin = !oldFw();
+  $('powerH').textContent = coin ? 'THE CELL' : 'POWER CHECK — wiring and the real drain';
   $('powerNew').hidden = true;
-  if (!d) { el.innerHTML = '<div class="sum">connect: the earring sends its battery readings of the last 48 hours</div>'; return; }
+  if (!d) { el.innerHTML = `<div class="sum">${coin ? 'connect to check the cell' : 'connect: the earring sends its battery readings of the last 48 hours'}</div>`; return; }
   const V = (mv) => (mv / 1000).toFixed(2) + ' V', rows = [];
   const why = !d.reset ? 'power-on or brown-out' : RESET_WHY.filter(([b]) => d.reset & b).map(([, w]) => w).join(', ') || `0x${d.reset.toString(16)}`;
   if (coin) {
     rows.push(['CELL', ...cellOf(d)]);
-    rows.push(['LIFE', 'ok', (!d.reset ? `This cell has been in for ${pdur(d.up)} (since the earring last powered up). `
-      : `Running ${pdur(d.up)} since a restart (${why}): the cell may be older. `) +
-      'A CR1632 lasts ≈ 1–2 years here. Its voltage stays flat until the end, so the drain cannot be read from it; a meter can (README, section 4).']);
+    rows.push(['LIFE', 'ok', (!d.reset ? `In for ${pdur(d.up)}. ` : `Running ${pdur(d.up)} since a restart (${why}): the cell may be older. `) +
+      'A CR1632 lasts 8 months or more here. Its voltage stays flat until near the end, so how much is left cannot be read from it.']);
   } else {
     rows.push(['WIRING', ...wiringOf(d)]);
     const lipo = d.vbat >= 2500;
@@ -1881,14 +1533,16 @@ function renderPowerCheck() {
   }
   const wph = d.up >= 1800 ? Math.round(d.wakes / (d.up / 3600)) : null;
   const noisy = wph != null && wph > 3000;
-  rows.push(['CHIP', noisy ? 'bad' : 'ok', `${d.boots} power-ups so far · this one: ${why} · running ${pdur(d.up)}` +
+  if (!coin || noisy) rows.push(['CHIP', noisy ? 'bad' : 'ok', `${d.boots} power-ups so far · this one: ${why} · running ${pdur(d.up)}` +
     (wph != null ? ` · ${wph} wake-ups an hour (normal ≈ 400)` : '') +
     (noisy ? '. Too many: something on the button line — sweat, a bare wire or the silver body touching the button pin?' : '')]);
   el.innerHTML = '<table class="chk">' + rows.map(([l, c, t]) => `<tr class="${c}"><td>${esc(l)}</td><td>${esc(t)}</td></tr>`).join('') +
-    `</table><div class="sum">read ${esc(ago(d.t))} · the earring measures its battery every hour and keeps 48 readings. Measured with a meter instead: README, section 4.</div>`;
+    `</table><div class="sum">read ${esc(ago(d.t))}${coin ? '' : ' · the earring measures its battery every hour and keeps 48 readings. Measured with a meter instead: README, section 4.'}</div>`;
 }
 function renderPower() {
-  if ((info && fw3(info.fw)) || pwr3) { renderPowerCheck(); return; }
+  const old = oldFw();
+  $('battH').hidden = $('batt').hidden = !old;
+  if (!old || (info && fw3(info.fw)) || pwr3) { renderPowerCheck(); return; }
   $('powerH').textContent = 'POWER — where the charge went';
   $('powerNew').hidden = false;
   const el = $('power');
@@ -2392,9 +2046,14 @@ function setCode() {
   }
   renderCode();
 }
+// What went wrong with the last CONNECT, next to the button (the log is folded away)
+let connHint = '';
+function connSay(s) { connHint = s; $('state').textContent = s; $('state').className = 'hint'; log(s); }
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('no answer')), ms))]);
 function setConnected(on) {
-  $('state').textContent = on ? `connected · ${device.name || 'EARLOG'}` : 'click, then hold the earring button 5 s, then CONNECT';
-  $('state').className = on ? 'on' : '';
+  if (on) connHint = '';
+  $('state').textContent = on ? `connected · ${device.name || 'EARLOG'}` : connHint || 'click, then hold the earring button 5 s, then CONNECT';
+  $('state').className = on ? 'on' : connHint ? 'hint' : '';
   $('connect').textContent = on ? 'DISCONNECT' : 'CONNECT';
   $('all').disabled = !on;
   $('resetAll').disabled = !on;
@@ -2411,18 +2070,28 @@ async function connect() {
     return;
   }
   if (!KEY) return;   // locked: nowhere to store what arrives
+  let stage = 'choose', avail;
+  connHint = '';
   try {
+    try { avail = navigator.bluetooth.getAvailability ? await navigator.bluetooth.getAvailability() : undefined; } catch (_) { /* not offered */ }
     if (!device) {
+      $('state').className = '';
+      $('state').textContent = 'choose EARLOG-… — it is in the list only while the earring flashes blue';
       device = await navigator.bluetooth.requestDevice({ filters: [{ services: [NUS] }] });
       device.addEventListener('gattserverdisconnected', () => { setConnected(false); log('disconnected'); });
       if (!conns.some((c) => c.name === device.name)) log('first time with this earring: the iPhone asks for its code — 161666, unless you set your own');
     }
-    const gatt = await device.gatt.connect();
+    stage = 'link';
+    $('state').className = '';
+    $('state').textContent = `connecting to ${device.name || 'EARLOG'}…`;
+    const gatt = await withTimeout(device.gatt.connect(), window.__connTimeout || 25000);
+    stage = 'pair';
     const svc = await gatt.getPrimaryService(NUS);
     const txChar = await svc.getCharacteristic(TX);
     rxChar = await svc.getCharacteristic(RX);
     txChar.addEventListener('characteristicvaluechanged', onNotify);
     await txChar.startNotifications();
+    stage = 'done';
     textBuf = '';
     hiSeen = false;
     setConnected(true);
@@ -2438,7 +2107,13 @@ async function connect() {
     }
   } catch (e) {
     log('error: ' + e.message);
-    if (String(e.message).includes('chooser')) device = null;
+    if (stage === 'choose' || String(e.message).includes('chooser')) device = null;
+    if (stage === 'choose' && avail === false) connSay('This browser may not use Bluetooth, or Bluetooth is off. iPhone Settings → Bluefy → Bluetooth: allow. Control Centre: Bluetooth on. Then CONNECT.');
+    else if (stage === 'choose') connSay('No earring chosen. It is in the list only while it flashes blue: click, then within 0.4 s hold its button 5 s, then CONNECT.');
+    else if (stage === 'link') {
+      try { device.gatt.disconnect(); } catch (_) { /* not connected */ }
+      connSay('The earring did not answer. Is it flashing blue? Click, then hold its button 5 s, then CONNECT within 20 s.');
+    } else if (stage === 'pair') connSay('The earring dropped the pairing. One short and two long red blinks = it is still paired with another phone, or this iPhone forgot it: click, then hold its button 15 s (three long red), let go, CONNECT, code 161666 or your own. Wrong code: just CONNECT again.');
   }
 }
 
@@ -2507,14 +2182,14 @@ async function exportEvents() {
   const sensed = hasSensors();
   const witOf = new Map();
   for (const r of env.values()) if (r.k === 'W' && r.log === logId) witOf.set(r.g, r);
-  const lines = ['event,local_date,local_time,weekday,utc_iso,gesture,pattern,meaning,game_stage,quality,first_seq,last_seq,duration_ms' +
+  const lines = ['event,local_date,local_time,weekday,utc_iso,gesture,pattern,meaning,quality,first_seq,last_seq,duration_ms' +
     (sensed ? ',devices_around,close,strongest_dbm,apple,google,microsoft,samsung,named,tags,loudness_db,chip_temp_c,' +
       'phones,phones_close,watches,earbuds_headphones,computers,tv_home,other_unknown' : '')];
   buildEvents().forEach((e, i) => {
     const p = e.t ? P(e.t) : null;
     const row = [i + 1, p ? p.date : '', p ? p.time : '', p ? WDN[p.wd] : '', e.t ? new Date(e.t * 1000).toISOString() : '',
-      e.code, e.sym, e.code === 'O' ? gName(BY_CODE.O) : nameFor(e.code, e.t),
-      (() => { const g = gameAt(e.t); return g ? `${g.run.title} ${g.stage.n} ${g.stage.title || ''}`.trim() : ''; })(), e.q, e.first, e.last, e.dur];
+      e.code, e.sym, e.code === 'O' ? gName(BY_CODE.O) : nameFor(e.code),
+      e.q, e.first, e.last, e.dur];
     if (sensed) {
       const w = witOf.get(e.first), ok = w && !(w.flags & 1);
       row.push(...(ok ? [w.n, w.near, w.max > -128 ? w.max : '', w.apple, w.google, w.microsoft, w.samsung, w.named, w.tags,
@@ -2525,15 +2200,6 @@ async function exportEvents() {
   });
   if (await deliver(`earlog_events_${stamp()}.csv`, lines.join('\n') + '\n')) await markSaved();
 }
-async function exportRaw() {
-  const evOf = new Map();
-  buildEvents().forEach((e, i) => e.presses.forEach((p) => evOf.set(p.seq, i + 1)));
-  const lines = ['seq,utc_epoch,local_time,gesture,duration_ms,quality,boot,device_s,event'];
-  [...presses.values()].sort((a, b) => a.seq - b.seq).forEach((p) =>
-    lines.push([p.seq, p.t.toFixed(3), local(p.t), p.g || 'press', p.held, p.q, p.boot, p.dev.toFixed(3), evOf.get(p.seq)].join(',')));
-  if (await deliver(`earlog_presses_${stamp()}.csv`, lines.join('\n') + '\n')) await markSaved();
-}
-
 // One row per reading: each minute (loudness, temperature, motion, worn), witness (each gesture);
 // fw 1.7 records also give a temperature row per quarter hour.
 async function exportBackup() {
@@ -2544,7 +2210,7 @@ async function exportBackup() {
   const n = Object.values(logs).reduce((a, r) => a + r.length, 0);
   const envRows = [];
   for (const name of await vault.names('env-')) envRows.push(...(await vault.get(name, [])));
-  const box = await seal({ logs, conns, meanings, game, hidden: await vault.get('hidden', {}), lastLogId: logId, env: envRows }, KEY, 'earlog-backup-1');
+  const box = await seal({ logs, conns, meanings, hidden: await vault.get('hidden', {}), lastLogId: logId, env: envRows }, KEY, 'earlog-backup-1');
   const file = {
     format: 'earlog-backup', version: 1, created: new Date().toISOString(),
     note: 'Encrypted EARLOG backup. Open it with RESTORE BACKUP on the EARLOG page and the passphrase in use when it was made.',
@@ -2647,7 +2313,6 @@ async function clearPhoneData(alsoMeanings) {
   render();
 }
 let wipePending = null;   // meanings flag of a RESET EVERYTHING waiting for the earring's OK
-twoTap($('clearPhone'), () => `TAP AGAIN — DELETE ${buildEvents().length} EVENTS HERE`, () => clearPhoneData($('forgetMeanings').checked));
 twoTap($('powerNew'), () => 'TAP AGAIN — START A NEW RECORD', async () => {
   await send('PR');
   log('energy record: started again on the earring');
@@ -2672,7 +2337,6 @@ function hint(text, ms = 3500) {
 }
 function showMore(on) {
   $('more').hidden = !on;
-  if (on) renderGameBox();
   $('main').hidden = on;
   $('moreBtn').textContent = on ? '✕' : '⋯';
   $('moreBtn').setAttribute('aria-expanded', on);
@@ -2729,74 +2393,19 @@ $('home').addEventListener('input', (ev) => {   // naming a gesture: kept with t
   const inp = ev.target.closest('.g-in');
   if (!inp) return;
   const code = CODE_OF_SYM[inp.dataset.sym];
-  if (inp.dataset.game) setStageName(code, inp.value);
-  else {
-    meanings[inp.dataset.sym] = inp.value.trim() ? inp.value : '';
-    if (!meanings[inp.dataset.sym]) delete meanings[inp.dataset.sym];
-    saveSoon('meanings');
-  }
+  meanings[inp.dataset.sym] = inp.value.trim() ? inp.value : '';
+  if (!meanings[inp.dataset.sym]) delete meanings[inp.dataset.sym];
+  saveSoon('meanings');
   const nameEl = document.querySelector(`.g-row[data-code="${code}"] .g-name`);
-  if (nameEl && nameEl.firstChild && nameEl.firstChild.nodeType === 3) nameEl.firstChild.nodeValue = nameFor(code, nowS());   // keeps the line below
+  if (nameEl && nameEl.firstChild && nameEl.firstChild.nodeType === 3) nameEl.firstChild.nodeValue = nameFor(code);   // keeps the line below
 });
 $('home').addEventListener('focusout', (ev) => { if (ev.target.closest('.g-in')) setTimeout(render, 0); });
 $('home').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.closest('.g-in')) ev.target.blur(); });
-
-// ── game: the card on home and ⋯ → GAME ──
-$('game').addEventListener('click', (ev) => {
-  const b = ev.target.closest('[data-gm]');
-  if (!b) return;
-  const k = b.dataset.gm;
-  if (k === 'res') { gameResOpen = !gameResOpen; render(); return; }
-  if (k === 'more') { openMore('game'); return; }
-  if (gameArm !== k) { gameArmBtn(k); render(); return; }   // STAY and NEXT need a second tap
-  gameArm = null;
-  clearTimeout(gameArmT);
-  if (k === 'stay') stayLonger(); else if (k === 'next') nextStage();
-  render();
-});
-$('gameBox').addEventListener('click', (ev) => {
-  const b = ev.target.closest('[data-gb]');
-  if (!b) return;
-  const k = b.dataset.gb;
-  if (k === 'tab') { gameEdit = b.dataset.id; renderGameBox(); return; }
-  if (k === 'add') {
-    const p = editProg(gameEdit);
-    p.stages.push({ title: `STAGE ${p.stages.length + 1}`, days: p.loop ? 1 : 7, note: '', names: {} });
-    saveSoon('game'); applyProg(gameEdit); renderGameBox(); render(); return;
-  }
-  if (k === 'del') { editProg(gameEdit).stages.splice(+b.dataset.i, 1); saveSoon('game'); applyProg(gameEdit); renderGameBox(); render(); return; }
-  if ((k === 'stop' || k === 'reset' || (k === 'start' && gameNow())) && gameArm !== k) { gameArmBtn(k); renderGameBox(); return; }
-  gameArm = null;
-  clearTimeout(gameArmT);
-  if (k === 'stop') stopGame();
-  else if (k === 'reset') { delete game.progs[gameEdit]; saveSoon('game'); applyProg(gameEdit); }
-  else if (k === 'start' && startGame(gameEdit)) { gameResOpen = false; showMore(false); return; }
-  renderGameBox();
-  render();
-});
-$('gameBox').addEventListener('input', (ev) => {   // every change is kept at once; a running game follows on blur
-  const t = ev.target, p = editProg(gameEdit);
-  if (t.classList.contains('gp-title')) p.title = t.value.trim() ? t.value.trim().slice(0, 20) : GAME_DEFAULTS[gameEdit].title;
-  else if (t.classList.contains('gp-loop')) p.loop = t.checked;
-  else {
-    const sd = t.closest('.gs'), st = sd && p.stages[+sd.dataset.i];
-    if (!st) return;
-    if (t.classList.contains('gs-title')) st.title = t.value;
-    else if (t.classList.contains('gs-days')) st.days = Math.max(0, Math.min(365, parseInt(t.value, 10) || 0));
-    else if (t.dataset.code) { st.names = st.names || {}; if (t.value.trim()) st.names[t.dataset.code] = t.value; else delete st.names[t.dataset.code]; }
-  }
-  const sum = $('gameBox').querySelector('.gb-sum'), q = prog(gameEdit), days = q.stages.reduce((a, x) => a + Math.max(0, x.days | 0), 0);
-  if (sum) sum.textContent = `${q.stages.length} ${q.stages.length === 1 ? 'stage' : 'stages'} · ${days} days${q.loop ? ', repeating' : ''}`;
-  saveSoon('game');
-});
-$('gameBox').addEventListener('change', () => { applyProg(gameEdit); render(); });   // home only: the editor stays as typed
-$('gameBox').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') ev.target.blur(); });
 
 // ── wiring the page ──────────────────────────────────────────────
 if (!navigator.bluetooth) { $('nobt').style.display = 'block'; $('connect').disabled = true; }
 $('connect').onclick = connect;
 $('export').onclick = exportEvents;
-$('raw').onclick = exportRaw;
 $('backup').onclick = () => exportBackup().catch((e) => log('backup failed: ' + e.message));
 $('restore').onclick = () => $('restoreFile').click();
 $('restoreFile').onchange = (ev) => {
