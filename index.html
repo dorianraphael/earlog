@@ -6,7 +6,7 @@
 <!-- Privacy guarantee anyone can check: connect-src 'none' blocks every network request this page could make,
      so press data cannot leave it except as files the wearer saves. The script hash is updated by
      tools/csp_hash.py after every edit of the script (otherwise the browser refuses to run it). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hq9P9lpwQ1s+h2PKaVRfleDlMoKsHdrpE+8ok9cXHSU='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+OGq78QshB9Xpa989X2HLoi5xxLEXCokajctyMwT/6Y='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0a0a0a">
 <title>EARLOG</title>
@@ -28,7 +28,15 @@
   h2 { margin:0; padding:16px 16px 4px; font-size:11px; letter-spacing:.16em; color:var(--dim); font-weight:400; }
   #state { color:var(--dim); margin-top:6px; font-size:12px; }
   #state.hint { color:var(--hot); }
-  #state.on { color:var(--turq); }   /* the earring's LED is turquoise while connected */
+  #state.on { color:var(--turq); }
+  /* SYNC NEW DATA: the new gestures, one by one */
+  #sync { padding:12px 16px; border-bottom:1px solid var(--line); }
+  .sy-h { display:flex; justify-content:space-between; gap:10px; font-size:10px; letter-spacing:.14em; color:var(--dim); }
+  .sy-n { font-size:22px; letter-spacing:.04em; color:var(--turq); margin-top:4px; font-variant-numeric:tabular-nums; }
+  #sync.done .sy-n { color:var(--fg); }
+  .sy-t { font-size:15px; letter-spacing:.16em; line-height:1.8; margin-top:6px; max-height:5.4em; overflow:hidden; }
+  .sy-p { height:3px; background:var(--track); margin-top:10px; }
+  .sy-p i { display:block; height:100%; background:var(--turq); }   /* the earring's LED is turquoise while connected */
   .turq { color:var(--turq) !important; }
   button { background:none; color:var(--fg); border:1px solid #444; padding:10px 13px; font:inherit; letter-spacing:.08em; cursor:pointer; }
   button:disabled { color:#333; border-color:#1d1d1d; cursor:default; }
@@ -203,11 +211,11 @@
   <div class="hd">
     <h1>EARLOG</h1>
     <div class="hb">
-      <button id="connect" class="hot">CONNECT</button>
+      <button id="connect" class="hot">SYNC NEW DATA</button>
       <button id="moreBtn" aria-label="settings and information" aria-expanded="false">⋯</button>
     </div>
   </div>
-  <div id="state">click, then hold the earring button 5 s, then CONNECT</div>
+  <div id="state">click, then hold the earring button 5 s, then SYNC NEW DATA</div>
 </header>
 <div id="nobt">Web Bluetooth is not available in this browser. On iPhone open this page in the Bluefy browser.</div>
 <input type="file" id="restoreFile" accept=".json,application/json" hidden>
@@ -215,6 +223,7 @@
 <!-- ── HOME: the total, then each gesture. A tap opens when it was pressed. ── -->
 <main id="main">
   <button id="strip" aria-label="earring status — opens EARRING"></button>
+  <div id="sync" hidden aria-live="polite"></div>
   <div class="period" id="period" role="group" aria-label="period">
     <button data-p="7" aria-pressed="true">7 DAYS</button>
     <button data-p="30" aria-pressed="false">30 DAYS</button>
@@ -1227,7 +1236,7 @@ function renderHome(all) {
   if (undated && !r.all) html += `<div class="g-line">${undated} without time yet — counted only in ALL until the earring syncs its clock</div>`;
   if (!all.length) {
     html += '<div class="first">' + (KEY
-      ? 'Nothing pressed yet. On the earring: click, then hold the button 5 s — the LED blinks blue. Then CONNECT.'
+      ? 'Nothing pressed yet. On the earring: click, then hold the button 5 s — the LED blinks blue. Then SYNC NEW DATA.'
       : '') + '</div>';
   }
   $('home').innerHTML = html;
@@ -1811,10 +1820,55 @@ function setLogId(id) {
 function addPress(f, src) {
   // R|P,seq,utc,q,duration_ms,boot,device_s[,gesture]
   const p = { seq: +f[1], t: +f[2], q: f[3], held: +f[4], boot: +f[5], dev: +f[6], g: f[7] || '', src, rx: Date.now() };
-  if (hidSet.has(p.seq)) return;   // removed on this phone (RESET → last …)
+  if (hidSet.has(p.seq)) return null;   // removed on this phone (RESET → last …)
   const old = presses.get(p.seq);
   if (old && old.src === 'live' && src === 'backlog') { p.src = 'live'; p.rx = old.rx; }
   presses.set(p.seq, p);
+  return old ? null : p;   // new on this phone
+}
+
+// ── SYNC NEW DATA: the new gestures, one by one, as they come in ──
+// The transfer itself takes well under a second. The page plays it back at 20–70 ms a gesture, 2 s at most,
+// so it can be followed. Only what this phone did not have yet counts.
+const SYNC_TAPE = 48;   // symbols on screen; older ones scroll out
+const sync = { on: false, want: 0, got: [], shown: 0, done: false, timer: null, gest: false };
+function syncStart() {   // on HI: how many of the earring's unsaved gestures this phone lacks
+  clearTimeout(sync.timer);
+  let want = 0;
+  for (let q = info.saved; q < info.count; q++) if (!presses.has(q) && !hidSet.has(q)) want++;
+  Object.assign(sync, { on: true, want, got: [], shown: 0, done: false, timer: null, gest: false });
+  renderSync();
+}
+function syncAdd(p) {
+  if (!p || !sync.on) return;
+  if (p.g) sync.gest = true;
+  sync.got.push(p.g ? (BY_CODE[p.g] || BY_CODE.O).sym : p.held >= settings.long ? '—' : '•');   // older firmware: single presses
+  if (sync.got.length > sync.want) sync.want = sync.got.length;
+  syncTick();
+}
+function syncEnd() { if (!sync.on) return; sync.done = true; sync.want = sync.got.length; syncTick(); }
+function syncTick() {
+  if (sync.timer) return;
+  if (sync.shown < sync.got.length) {
+    sync.shown++;
+    sync.timer = setTimeout(() => { sync.timer = null; syncTick(); }, Math.max(20, Math.min(70, 2000 / Math.max(1, sync.want))));
+  }
+  renderSync();
+}
+function syncStop() { clearTimeout(sync.timer); Object.assign(sync, { on: false, timer: null }); renderSync(); }
+function renderSync() {
+  const el = $('sync');
+  if (!sync.on) { el.hidden = true; el.textContent = ''; return; }
+  el.hidden = false;
+  const fin = sync.done && sync.shown >= sync.got.length, n = sync.got.length;
+  el.className = fin ? 'done' : '';
+  const seen = sync.got.slice(0, sync.shown);
+  const tape = seen.length > SYNC_TAPE ? '… ' + seen.slice(-SYNC_TAPE).join(' ') : seen.join(' ');
+  const what = n === 1 ? (sync.gest ? 'GESTURE' : 'PRESS') : sync.gest ? 'GESTURES' : 'PRESSES';
+  el.innerHTML = `<div class="sy-h"><span>${fin ? 'SYNCED' : 'RECEIVING'}</span><span>${fin ? esc(P(nowS()).time.slice(0, 5)) : ''}</span></div>` +
+    `<div class="sy-n">${fin ? (n ? `${n} NEW ${what}` : 'NOTHING NEW') : `${sync.shown} / ${sync.want}`}</div>` +
+    (seen.length ? `<div class="sy-t">${esc(tape)}</div>` : '') +
+    (fin ? '' : `<div class="sy-p"><i style="width:${sync.want ? Math.round(sync.shown / sync.want * 100) : 0}%"></i></div>`);
 }
 function persistSoon() { saveSoon('presses'); }
 let renderPending = false;
@@ -1838,6 +1892,7 @@ function onLine(line) {
       codeOwn = null;
       vh = null;
       setLogId(info.logId);
+      syncStart();
       conns.push({ t: nowS(), name: info.name, fw: info.fw, mv: info.mv, rest: info.rest, count: info.count, saved: info.saved, ignored: info.ignored, power: info.power,
                    pct: info.pct, hrs: info.hrs });
       if (conns.length > 1000) conns = conns.slice(-1000);
@@ -1876,16 +1931,16 @@ function onLine(line) {
                 uah: +f[13], sleepUa: +f[14], cap: +f[15], t: nowS() };
       render();
       break;
-    case 'R': addPress(f, 'backlog'); persistSoon(); scheduleRender(); break;
+    case 'R': syncAdd(addPress(f, 'backlog')); persistSoon(); scheduleRender(); break;
     case 'P':
-      addPress(f, 'live');
+      syncAdd(addPress(f, 'live'));
       setTimeout(render, NEW_MS + 500);   // its red marking goes again
       if (info) info.count = Math.max(info.count, +f[1] + 1);
       persistSoon();
       render();
       if (navigator.vibrate) navigator.vibrate(20);
       break;
-    case 'END': log(`backlog complete (next ${f[1]})`); render(); break;
+    case 'END': log(`backlog complete (next ${f[1]})`); syncEnd(); render(); break;
     case 'Q':
     case 'W':
       addEnv(f);
@@ -2046,29 +2101,32 @@ function setCode() {
   }
   renderCode();
 }
-// What went wrong with the last CONNECT, next to the button (the log is folded away)
+// What went wrong with the last SYNC NEW DATA, next to the button (the log is folded away)
 let connHint = '';
 function connSay(s) { connHint = s; $('state').textContent = s; $('state').className = 'hint'; log(s); }
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('no answer')), ms))]);
 function setConnected(on) {
   if (on) connHint = '';
-  $('state').textContent = on ? `connected · ${device.name || 'EARLOG'}` : connHint || 'click, then hold the earring button 5 s, then CONNECT';
+  $('state').textContent = on ? `connected · ${device.name || 'EARLOG'}` : connHint || 'click, then hold the earring button 5 s, then SYNC NEW DATA';
   $('state').className = on ? 'on' : connHint ? 'hint' : '';
-  $('connect').textContent = on ? 'DISCONNECT' : 'CONNECT';
+  $('connect').textContent = on ? 'DISCONNECT' : 'SYNC NEW DATA';
   $('all').disabled = !on;
   $('resetAll').disabled = !on;
-  if (!on) { rxChar = null; envFetching = null; calPending = null; linkT0 = 0; codeOwn = null; } else linkT0 = Date.now();
+  if (!on) { rxChar = null; envFetching = null; calPending = null; linkT0 = 0; codeOwn = null; syncStop(); } else linkT0 = Date.now();
   codeMsg = '';
   renderCode();
   if (KEY) render();   // strip: CONNECTED / LAST SYNC, battery flashing only while connected
 }
+let hangT = null;   // the fallback hang-up after DISCONNECT — must not hit a new session started within 1.2 s
 async function connect() {
   if (device && device.gatt.connected) {   // DISCONNECT: the earring ends its session (LED off), then the link goes
     const d = device;
     if (rxChar) send('Z').catch(() => {});
-    setTimeout(() => { if (d.gatt.connected) d.gatt.disconnect(); }, 1200);
+    clearTimeout(hangT);
+    hangT = setTimeout(() => { if (d.gatt.connected) d.gatt.disconnect(); }, 1200);
     return;
   }
+  clearTimeout(hangT);
   if (!KEY) return;   // locked: nowhere to store what arrives
   let stage = 'choose', avail;
   connHint = '';
@@ -2108,12 +2166,12 @@ async function connect() {
   } catch (e) {
     log('error: ' + e.message);
     if (stage === 'choose' || String(e.message).includes('chooser')) device = null;
-    if (stage === 'choose' && avail === false) connSay('This browser may not use Bluetooth, or Bluetooth is off. iPhone Settings → Bluefy → Bluetooth: allow. Control Centre: Bluetooth on. Then CONNECT.');
-    else if (stage === 'choose') connSay('No earring chosen. It is in the list only while it flashes blue: click, then within 0.4 s hold its button 5 s, then CONNECT.');
+    if (stage === 'choose' && avail === false) connSay('This browser may not use Bluetooth, or Bluetooth is off. iPhone Settings → Bluefy → Bluetooth: allow. Control Centre: Bluetooth on. Then SYNC NEW DATA.');
+    else if (stage === 'choose') connSay('No earring chosen. It is in the list only while it flashes blue: click, then within 0.4 s hold its button 5 s, then SYNC NEW DATA.');
     else if (stage === 'link') {
       try { device.gatt.disconnect(); } catch (_) { /* not connected */ }
-      connSay('The earring did not answer. Is it flashing blue? Click, then hold its button 5 s, then CONNECT within 20 s.');
-    } else if (stage === 'pair') connSay('The earring dropped the pairing. One short and two long red blinks = it is still paired with another phone, or this iPhone forgot it: click, then hold its button 15 s (three long red), let go, CONNECT, code 161666 or your own. Wrong code: just CONNECT again.');
+      connSay('The earring did not answer. Is it flashing blue? Click, then hold its button 5 s, then SYNC NEW DATA within 20 s.');
+    } else if (stage === 'pair') connSay('The earring dropped the pairing. One short and two long red blinks = it is still paired with another phone, or this iPhone forgot it: click, then hold its button 15 s (three long red), let go, SYNC NEW DATA, code 161666 or your own. Wrong code: SYNC NEW DATA again.');
   }
 }
 
