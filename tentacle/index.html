@@ -6,7 +6,7 @@
 <!-- Privacy guarantee anyone can check: connect-src 'none' blocks every network request this page could make,
      so press data cannot leave it except as files the wearer saves. The script hash is updated by
      tools/csp_hash.py after every edit of the script (otherwise the browser refuses to run it). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vJwV3KxRDdkyLV0YkxDoWDOiK2Ha09rkoWYXpQKDcXw='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fQbGo04ijVrzfpejgUw4xdAYm6XeQnAUq3K6qr3A9rE='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0a0a0a">
 <title>EARLOG T</title>
@@ -266,8 +266,9 @@
     <div class="tn-wrap">
       <canvas id="tnPrev" width="96" height="384" aria-label="preview of the tentacle"></canvas>
       <div class="tn">
-        <span>TENTACLE</span><select id="tnAnim"><option value="8">ONE PER GESTURE</option><option value="0">HANG</option><option value="1">GRASP</option><option value="2">RISE</option><option value="3">THREE</option><option value="4">DRIP</option><option value="5">WRITHE</option><option value="6">SUCKERS</option><option value="7">REACH</option></select>
-        <span>SHOWN</span><select id="tnMode"><option value="0">NEVER</option><option value="1">AFTER EACH GESTURE</option><option value="2">ALWAYS · DIMMED · ≈ 1.5–2.5 DAYS</option></select>
+        <span>TENTACLE</span><select id="tnAnim"><option value="0">HANG</option><option value="1">GRASP</option><option value="2">RISE</option><option value="3">THREE</option><option value="4">DRIP</option><option value="5">WRITHE</option><option value="6">SUCKERS</option><option value="7">REACH</option><option value="8">ONE PER GESTURE</option></select>
+        <span>A PRESS</span><select id="tnReact"><option value="1">• •• TICKLE · LONG ONES IRRITATE</option><option value="2">ALWAYS TICKLES</option><option value="3">ALWAYS IRRITATES</option><option value="0">NOTHING</option></select>
+        <span>SHOWN</span><select id="tnMode"><option value="0">NEVER</option><option value="1">AFTER EACH GESTURE</option><option value="2">ALWAYS · DIMMED · ≈ 1.5–2.5 DAYS (EST.)</option></select>
         <span>SECONDS</span><input type="range" id="tnSecs" min="1" max="60"><b id="tnSecsV"></b>
         <span>SPEED</span><input type="range" id="tnSpeed" min="1" max="10"><b id="tnSpeedV"></b>
         <span>SWAY</span><input type="range" id="tnSway" min="0" max="10"><b id="tnSwayV"></b>
@@ -278,6 +279,7 @@
         <span>INVERTED</span><input type="checkbox" id="tnInvert"><span></span>
       </div>
     </div>
+    <div class="bar"><button id="tnTickle">TICKLE IT</button><button id="tnIrritate">IRRITATE IT</button></div>
     <div class="meta" id="tnNow"></div>
     <div class="meta" id="tnState">settings on this phone — connect to read the earring's</div>
     <div class="bar"><button id="tnSave" disabled>SEND TO EARRING</button><button id="tnPlay" disabled>PLAY ON EARRING</button><button id="tnDef">DEFAULTS</button></div>
@@ -2038,10 +2040,13 @@ function onNotify(ev) {
 
 // ── tentacle ─────────────────────────────────────────────────────
 // The same arithmetic as tentacle_oled.h on the earring (draw), so the preview is what the screen shows.
-const TN_KEYS = ['mode', 'secs', 'speed', 'sway', 'len', 'thick', 'contrast', 'orient', 'invert', 'anim'];
-const TN_DEF = { mode: 1, secs: 6, speed: 4, sway: 6, len: 110, thick: 5, contrast: 96, orient: 0, invert: 0, anim: 8 };
-const TN_MAX = { mode: 2, secs: 60, speed: 10, sway: 10, len: 128, thick: 8, contrast: 255, orient: 3, invert: 1, anim: 8 };
-const TN_MIN = { mode: 0, secs: 1, speed: 1, sway: 0, len: 8, thick: 1, contrast: 1, orient: 0, invert: 0, anim: 0 };
+const TN_KEYS = ['mode', 'secs', 'speed', 'sway', 'len', 'thick', 'contrast', 'orient', 'invert', 'anim', 'react'];
+const TN_DEF = { mode: 2, secs: 6, speed: 4, sway: 6, len: 110, thick: 5, contrast: 32, orient: 0, invert: 0, anim: 0, react: 1 };
+const TN_MAX = { mode: 2, secs: 60, speed: 10, sway: 10, len: 128, thick: 8, contrast: 255, orient: 3, invert: 1, anim: 8, react: 3 };
+const TN_MIN = { mode: 0, secs: 1, speed: 1, sway: 0, len: 8, thick: 1, contrast: 1, orient: 0, invert: 0, anim: 0, react: 0 };
+const TN_FEEL_MS = [0, 2000, 3000];   // CALM, TICKLE, IRRITATE (tentacle_oled.h feelMs)
+const tnFeelFor = (c, kind) => (c.react === 0 ? 0 : c.react === 2 ? 1 : c.react === 3 ? 2 : kind === 1 || kind === 2 ? 1 : 2);
+let tnFeel = 0, tnFeelT0 = 0;   // a reaction in the preview
 const TN_NAMES = ['HANG', 'GRASP', 'RISE', 'THREE', 'DRIP', 'WRITHE', 'SUCKERS', 'REACH'];
 const TN_BYG = [['•', 0], ['••', 3], ['—', 2], ['—•', 4], ['•—', 1]];   // gesture → animation (forGesture)
 let tnCap = 48;            // the earring's brightness cap when always on (ALWAYS_MAX_CONTRAST)
@@ -2050,7 +2055,7 @@ let tnEar = null;          // the earring's settings as last read (OLED line)
 let tnPresent = null;      // the earring's answer: 1 display there · 0 no answer · -1 not tried yet
 const tnClamp = (k, v) => Math.max(TN_MIN[k], Math.min(TN_MAX[k], Math.round(+v || 0)));
 const tnOled = (fw) => /-oled$/.test(fw || '');
-function tnPixels(c, a, tMs) {   // → { W, H, px: Uint8Array(W*H) } upright, as it hangs — tentacle_oled.h draw()
+function tnPixels(c, a, tMs, feel = 0, rMs = 0) {   // → { W, H, px: Uint8Array(W*H) } upright, as it hangs — tentacle_oled.h draw()
   const W = c.orient < 2 ? 32 : 128, H = c.orient < 2 ? 128 : 32, px = new Uint8Array(W * H), SEGS = 20;
   const rnd = (v) => (v < 0 ? -Math.round(-v) : Math.round(v));
   const plot = (x, y, on = true) => { if (x >= 0 && x < W && y >= 0 && y < H) px[y * W + x] = on ? 1 : 0; };
@@ -2058,14 +2063,21 @@ function tnPixels(c, a, tMs) {   // → { W, H, px: Uint8Array(W*H) } upright, a
     const R = Math.ceil(r), x0 = rnd(cx), y0 = rnd(cy), rr = r * r + 0.25;
     for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) if (dx * dx + dy * dy <= rr) plot(x0 + dx, y0 + dy);
   };
+  const m = { lenK: 1, ampK: 1, jit: 0, curl: 0, rt: rMs };   // modFor
+  if (feel === 1 && rMs < 2000) { const e = Math.exp(-rMs / 500); m.ampK = 1 + 0.5 * e; m.jit = 0.4 * e; }
+  else if (feel === 2 && rMs < 3000) {
+    const e = Math.exp(-rMs / 800);
+    m.lenK = 1 - 0.45 * e; m.ampK = 1 + 1.5 * e; m.jit = 0.12 * e; m.curl = 0.7 * e;
+  }
   const arm = (ax, ay, dir, len, r0, phase, amp, curl, suckers) => {
+    len *= m.lenK; amp *= m.ampK; curl += m.curl;
     if (len < 2) return { x: ax, y: ay };
     const L = len / SEGS, sk = [];
     let ang = 0, x = ax, y = ay;
     disc(x, y, r0 + 0.6);
     for (let i = 0; i < SEGS; i++) {
       const k = (i + 1) / SEGS;
-      ang += amp * k * Math.sin(phase - i * 0.35) + curl * k * k * k;
+      ang += amp * k * Math.sin(phase - i * 0.35) + curl * k * k * k + m.jit * k * Math.sin(m.rt * 0.045 - i * 0.9);
       const nx = x + L * Math.sin(ang), ny = y + dir * L * Math.cos(ang), r = r0 * (1 - k * 0.85) + 0.35;
       const steps = Math.ceil(L) + 1;
       for (let s = 1; s <= steps; s++) { const u = s / steps; disc(x + (nx - x) * u, y + (ny - y) * u, r); }
@@ -2106,11 +2118,20 @@ let tnT0 = performance.now();
 function tnDraw() {
   // always on: the earring draws ≈ 6 frames a second (FRAME_MS_ALWAYS 160), so the preview steps the same way.
   // One per gesture: the preview walks through the five, 4 s each.
-  let t = performance.now() - tnT0, a = tn.anim, now = '';
-  if (a === 8) { const i = Math.floor(t / 4000) % 5; a = TN_BYG[i][1]; t %= 4000; now = `${TN_BYG[i][0]}  ${TN_NAMES[a]}`; }
-  else now = TN_NAMES[a] || '';
-  if (tn.mode === 2) t = Math.floor(t / 160) * 160;
-  const cv = $('tnPrev'), f = tnPixels(tn, a, t), S = 3;
+  // Its reaction: each slot of the walk-through starts with that gesture's reaction; TICKLE IT / IRRITATE IT too.
+  const nowMs = performance.now();
+  let t = nowMs - tnT0, a = tn.anim, now = '', feel = 0, rMs = 0;
+  if (a === 8) {
+    const i = Math.floor(t / 4000) % 5;
+    a = TN_BYG[i][1]; t %= 4000; feel = tnFeelFor(tn, i + 1); rMs = t;
+    now = `${TN_BYG[i][0]}  ${TN_NAMES[a]}` + (feel === 1 ? ' · tickled' : feel === 2 ? ' · irritated' : '');
+  } else now = TN_NAMES[a] || '';
+  if (tnFeel && nowMs - tnFeelT0 < TN_FEEL_MS[tnFeel]) { feel = tnFeel; rMs = nowMs - tnFeelT0; now += tnFeel === 1 ? ' · tickled' : ' · irritated'; }
+  else tnFeel = 0;
+  if (feel && rMs >= TN_FEEL_MS[feel]) feel = 0;
+  const step = tn.mode === 2 && !feel ? 160 : 40;   // the earring: ≈ 6 frames/s when calm and always on, 25 reacting
+  t = Math.floor(t / step) * step; rMs = Math.floor(rMs);
+  const cv = $('tnPrev'), f = tnPixels(tn, a, t, feel, rMs), S = 3;
   if ($('tnNow').textContent !== now) $('tnNow').textContent = now;
   if (cv.width !== f.W * S) { cv.width = f.W * S; cv.height = f.H * S; }
   const ct = tn.mode === 2 ? Math.min(tn.contrast, tnCap) : tn.contrast;
@@ -2127,7 +2148,7 @@ function tnRun() {   // the preview runs only while TENTACLE is open and the pag
 }
 const tnSame = (a, b) => !!a && !!b && TN_KEYS.every((k) => a[k] === b[k]);
 function tnRender() {
-  const sel = { mode: 'tnMode', orient: 'tnOrient', anim: 'tnAnim' };
+  const sel = { mode: 'tnMode', orient: 'tnOrient', anim: 'tnAnim', react: 'tnReact' };
   for (const k of TN_KEYS) {
     if (k === 'invert') { $('tnInvert').checked = !!tn.invert; continue; }
     const id = sel[k] || 'tn' + k[0].toUpperCase() + k.slice(1);
@@ -2139,7 +2160,7 @@ function tnRender() {
   $('tnSave').disabled = !on || tnSame(tn, tnEar);
   $('tnPlay').disabled = !on;
   const fw = info && info.fw;
-  $('tnState').textContent = rxChar && info && !tnOled(fw) ? `firmware ${fw} has no tentacle — T1.2-oled has`
+  $('tnState').textContent = rxChar && info && !tnOled(fw) ? `firmware ${fw} has no tentacle — T1.3-oled has`
     : !tnEar ? 'settings on this phone — connect to read the earring\'s'
     : (tnSame(tn, tnEar) ? 'as on the earring' : 'changed here — SEND TO EARRING') +
       (tnPresent === 1 ? ' · display answered' : tnPresent === 0 ? ' · NO DISPLAY ANSWERED (wiring: SDA D2, SCL D3, VCC 3V3)' : '');
@@ -2153,9 +2174,11 @@ function tnSet(k, v) {
   tnRender();
 }
 for (const k of TN_KEYS) {
-  const id = { mode: 'tnMode', orient: 'tnOrient', invert: 'tnInvert', anim: 'tnAnim' }[k] || 'tn' + k[0].toUpperCase() + k.slice(1);
+  const id = { mode: 'tnMode', orient: 'tnOrient', invert: 'tnInvert', anim: 'tnAnim', react: 'tnReact' }[k] || 'tn' + k[0].toUpperCase() + k.slice(1);
   $(id).addEventListener('input', (ev) => tnSet(k, k === 'invert' ? (ev.target.checked ? 1 : 0) : ev.target.value));
 }
+$('tnTickle').onclick = () => { tnFeel = 1; tnFeelT0 = performance.now(); };
+$('tnIrritate').onclick = () => { tnFeel = 2; tnFeelT0 = performance.now(); };
 $('tnDef').onclick = () => { tn = Object.assign({}, TN_DEF); store.set('earlog-tentacle', tn); tnRender(); };
 $('tnSave').onclick = () => send('O' + TN_KEYS.map((k) => tn[k]).join(',')).catch((e) => log('error: ' + e.message));
 $('tnPlay').onclick = () => {
@@ -2167,7 +2190,8 @@ document.addEventListener('visibilitychange', tnRun);
 new MutationObserver(tnRun).observe($('more'), { attributes: true, attributeFilter: ['hidden'] });
 function tnLine(f) {   // OLED,<mode>,<secs>,<speed>,<sway>,<len>,<thick>,<contrast>,<orient>,<invert>,<present>,<anim>,<cap>
   const ear = {};
-  TN_KEYS.forEach((k, i) => { ear[k] = tnClamp(k, k === 'anim' ? (f[11] === undefined ? 0 : f[11]) : f[i + 1]); });
+  const at = { anim: 11, react: 13 };   // after <present> (10) and the brightness cap (12)
+  TN_KEYS.forEach((k, i) => { ear[k] = tnClamp(k, at[k] ? (f[at[k]] === undefined ? TN_DEF[k] : f[at[k]]) : f[i + 1]); });
   if (f[12] !== undefined) tnCap = +f[12] || 48;
   const first = !tnEar;
   tnEar = ear;
