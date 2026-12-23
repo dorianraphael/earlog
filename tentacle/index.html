@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- connect-src 'none': this page makes no network request. Settings stay in this browser and on the device.
      The script hash is refreshed by tools/csp_hash.py after every edit of the script. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sXpxI01xN6zbpPdZwlOvBUdZBbw0sSC3+wfE95X6QM4='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-IeZQMCsmxgOXmVYBx+q4po1Vnh8JrIanee+QtFkpQTs='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0a0a0a">
 <title>TENTACLES</title>
@@ -131,6 +131,8 @@
     MEDITATE: the next breathing pattern (in · hold · out · hold): BOX 4·4·4·4 · 4·7·8 · EVEN 5.5·5.5 · CALM 4·6 —
     its numbers show for 2.5 s. TENTACLES and CLOCK: the reaction.<br>
     <b>•—</b> click, then hold ½–5 s, in any mode: screen off. Any press brings it back.<br>
+    <b>•—•—</b> click, hold, click, hold (or two click-holds within 4 s): restart. The log is saved first; the screen flashes white for 0.6 s when it comes back — a panel that stays dark then is a wiring fault, not the code.<br>
+    <b>LED at every start:</b> blue 0.3 s = the firmware runs. Then one long red = SDA / SCL held low (short, swapped, no VCC) · three long red = no display answered at 0x3C or 0x3D. It keeps trying every 3 s.<br>
     Every arm grows from the pin end (the bottom, module standing pins down). Nothing is drawn past the screen's
     edge: an arm that reaches it is pressed flat on it. The tentacles breathe: longer and fuller on the in-breath,
     BREATH seconds each way. Now and then (GETS OUT) one arm goes for a side, flattens on it with its suckers and
@@ -150,7 +152,7 @@
   <summary>LOG</summary>
   <div id="log"></div>
 </details>
-<div class="meta">TENTACLES · AUSGANG studio · D1.4-desk · 23.12.2026</div>
+<div class="meta">TENTACLES · AUSGANG studio · D1.6-desk · 23.12.2026</div>
 <script>
 'use strict';
 const NUS = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
@@ -395,11 +397,18 @@ function tdPixels(c, v) {
       for (let k = 0; k < 6; k++) {
         const rad = 3 + (5 + 8 * lvl) * k, fade = 1 - rad / 70;
         if (fade <= 0) continue;
-        for (let y = Math.floor(cyy - rad - 1); y <= Math.ceil(cyy + rad + 1); y++)
-          for (let x = 0; x < W; x++) {
+        const ri = rad - 0.8 > 0 ? rad - 0.8 : 0, ro = rad + 0.8;
+        for (let y = Math.floor(cyy - rad - 1); y <= Math.ceil(cyy + rad + 1); y++) {
+          const dy = y - cyy, hi2 = ro * ro - dy * dy, lo2 = ri * ri - dy * dy;
+          if (hi2 < 0) continue;
+          const xo = Math.sqrt(hi2), xi = lo2 > 0 ? Math.sqrt(lo2) : 0;
+          const xa = Math.max(Math.floor(cx - xo) - 1, 0), xb = Math.min(Math.ceil(cx + xo) + 1, W - 1);
+          for (let x = xa; x <= xb; x++) {
+            if (Math.abs(x - cx) < xi - 1) continue;
             const dd = Math.sqrt((x - cx) * (x - cx) + (y - cyy) * (y - cyy));
             if (Math.abs(dd - rad) < 0.8 && thr(x, y) < fade) plot(x, y);
           }
+        }
       }
       disc(cx, cyy, 1 + 2 * lvl);
     } else arm(mid, y0, -1, len * (0.12 + 0.88 * lvl), r0 * (0.9 + 0.3 * lvl), ph, amp * 0.4, 0, 0, 0);   // RISE
@@ -609,8 +618,8 @@ function render() {
   const on = !!(rxChar && info && deskFw(info.fw)) && !oldFw;
   $('save').disabled = !on || same(cfg, ear);
   $('show').disabled = !on;
-  $('cfgState').textContent = rxChar && info && !deskFw(info.fw) ? `firmware ${info.fw} is not the desk firmware — D1.4-desk is`
-    : rxChar && oldFw ? `firmware ${info.fw} is an older desk version — upload D1.4-desk`
+  $('cfgState').textContent = rxChar && info && !deskFw(info.fw) ? `firmware ${info.fw} is not the desk firmware — D1.6-desk is`
+    : rxChar && oldFw ? `firmware ${info.fw} is an older desk version — upload D1.6-desk`
     : !ear ? 'settings on this phone — connect to read the tentacle\'s'
     : (same(cfg, ear) ? 'as on the tentacle' : 'changed here — SEND TO TENTACLE') +
       (present === 1 ? ' · display answered' : present === 0 ? ' · NO DISPLAY ANSWERED (SDA D2, SCL D3, VCC 3V3, GND)' : '');
@@ -652,7 +661,7 @@ let oldFw = false;
 function deskLine(f) {   // DESK,<20 settings>,<present>,<mode>,<cap>,<animation now>,<meditate animation now>,<pattern now>
   if (f.length !== 27) {   // older desk firmware: other settings in another order
     oldFw = true;
-    log('the tentacle runs an older desk firmware: upload D1.4-desk, then connect again');
+    log('the tentacle runs an older desk firmware: upload D1.6-desk, then connect again');
     render();
     return;
   }
@@ -732,7 +741,7 @@ function onLine(line) {
       info = { name: f[1], fw: f[2] };
       log(`${info.name} · firmware ${info.fw}`);
       if (deskFw(info.fw)) { ear = null; send('O').catch(() => {}); }
-      else log('this is not the desk firmware (D1.4-desk): settings cannot be read');
+      else log('this is not the desk firmware (D1.6-desk): settings cannot be read');
       render();
       break;
     case 'PWR':   // usb, BAT+ mV, 3V3 mV, charging, s since USB, boot, reset reason, uptime s, wakes, cell mAh
